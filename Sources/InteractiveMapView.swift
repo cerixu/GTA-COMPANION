@@ -16,6 +16,7 @@ private struct LeonidaLandmark: Identifiable, Hashable {
     let x: Double
     let y: Double
     let tags: [String]
+    let realWorldAddress: String
 
     private var normalizedTags: Set<String> {
         Set(tags.map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "#@ ")) })
@@ -92,6 +93,7 @@ struct InteractiveMapView: View {
                 (search.isEmpty ||
                  landmark.name.localizedCaseInsensitiveContains(search) ||
                  landmark.id.localizedCaseInsensitiveContains(search) ||
+                 landmark.realWorldAddress.localizedCaseInsensitiveContains(search) ||
                  landmark.tags.joined(separator: " ").localizedCaseInsensitiveContains(search))
         }
     }
@@ -449,17 +451,7 @@ struct InteractiveMapView: View {
             .onChange(of: selectedLandmark?.id) { _, selectedID in
                 guard let selectedID,
                       let landmark = landmarks.first(where: { $0.id == selectedID }) else { return }
-                let point = CGPoint(
-                    x: mapOrigin.x + landmark.mapPoint.x * side,
-                    y: mapOrigin.y + landmark.mapPoint.y * side
-                )
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                    offset = CGSize(
-                        width: -(point.x - center.x) * zoom,
-                        height: -(point.y - center.y) * zoom
-                    )
-                    savedOffset = offset
-                }
+                focusLandmark(landmark, center: center, mapOrigin: mapOrigin, side: side)
             }
             .simultaneousGesture(
                 MagnifyGesture()
@@ -530,6 +522,20 @@ struct InteractiveMapView: View {
         hypot(point.x * side - location.x, point.y * side - location.y)
     }
 
+    private func focusLandmark(_ landmark: LeonidaLandmark, center: CGPoint, mapOrigin: CGPoint, side: CGFloat) {
+        let point = CGPoint(
+            x: mapOrigin.x + landmark.mapPoint.x * side,
+            y: mapOrigin.y + landmark.mapPoint.y * side
+        )
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            offset = CGSize(
+                width: -(point.x - center.x) * zoom,
+                height: -(point.y - center.y) * zoom
+            )
+            savedOffset = offset
+        }
+    }
+
     private func landmarkDetails(_ landmark: LeonidaLandmark) -> some View {
         VStack(alignment: .leading, spacing: 13) {
             Text("PUNKT NA MAPIE")
@@ -545,6 +551,18 @@ struct InteractiveMapView: View {
             Text("Współrzędne gry: X \(Int(landmark.x)), Y \(Int(landmark.y))")
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.85))
+            if !landmark.realWorldAddress.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ODPOWIEDNIK W RZECZYWISTOŚCI")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(LeonidaMapStyle.accent)
+                    Text(landmark.realWorldAddress)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if !landmark.tags.isEmpty {
                 Text(landmark.tags.joined(separator: "  ·  "))
                     .font(.system(size: 11))
@@ -597,13 +615,25 @@ struct InteractiveMapView: View {
                 throw URLError(.cannotParseResponse)
             }
             landmarks = dictionary.compactMap { key, values in
-                guard values.count > 1,
+                guard values.count > 6,
                       let name = values[0] as? String,
                       let coords = values[1] as? [NSNumber],
                       coords.count >= 2 else { return nil }
-                let tags = values.count > 6 ? (values[6] as? [String] ?? []) : []
-                return LeonidaLandmark(id: key, name: name.components(separatedBy: ",").first ?? name,
-                                       x: coords[0].doubleValue, y: coords[1].doubleValue, tags: tags)
+                let x = coords[0].doubleValue
+                let y = coords[1].doubleValue
+                guard x.isFinite, y.isFinite,
+                      (-16_384...16_384).contains(x),
+                      (-16_384...16_384).contains(y) else { return nil }
+                let tags = values[6] as? [String] ?? []
+                let realWorldAddress = values[3] as? String ?? ""
+                return LeonidaLandmark(
+                    id: key,
+                    name: name.components(separatedBy: ",").first ?? name,
+                    x: x,
+                    y: y,
+                    tags: tags,
+                    realWorldAddress: realWorldAddress
+                )
             }
             .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
             isLoading = false
