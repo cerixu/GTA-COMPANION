@@ -143,7 +143,7 @@ struct InteractiveMapView: View {
 
     var body: some View {
         ZStack {
-            mapArea
+            mapArea.ignoresSafeArea()
             VStack(spacing: 0) {
                 header
                 searchBar
