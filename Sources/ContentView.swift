@@ -7,9 +7,9 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
     case checklist = "Lista"
     case guides = "Poradniki"
     case collections = "Kolekcje"
+    case progress = "Postęp"
 
     var id: String { rawValue }
-
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -17,279 +17,386 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
         case .checklist: "checklist"
         case .guides: "book.closed"
         case .collections: "shippingbox"
+        case .progress: "chart.bar.xaxis"
         }
     }
 }
 
+private enum CompanionStyle {
+    static let background = Color(red: 0.035, green: 0.045, blue: 0.075)
+    static let panel = Color(red: 0.075, green: 0.085, blue: 0.12)
+    static let accent = Color(red: 0.30, green: 0.88, blue: 0.92)
+    static let muted = Color.white.opacity(0.52)
+}
+
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \ChecklistEntry.title) private var entries: [ChecklistEntry]
+    @Query(sort: \ChecklistEntry.createdAt, order: .reverse) private var entries: [ChecklistEntry]
     @State private var selectedTab: CompanionTab = .overview
+    @State private var showingEditor = false
+    @State private var searchText = ""
+    @State private var selectedFilter = "Wszystkie"
 
-    private let accent = Color(red: 0.30, green: 0.88, blue: 0.92)
-    private let background = Color(red: 0.035, green: 0.045, blue: 0.075)
+    private let filters = ["Wszystkie", "Do zrobienia", "Ukończone", "Własne"]
+
+    private var completedCount: Int { entries.filter(\.isCompleted).count }
+    private var completion: Double { entries.isEmpty ? 0 : Double(completedCount) / Double(entries.count) }
+    private var visibleEntries: [ChecklistEntry] {
+        entries.filter { entry in
+            let matchesSearch = searchText.isEmpty || entry.title.localizedCaseInsensitiveContains(searchText) || entry.category.localizedCaseInsensitiveContains(searchText)
+            let matchesFilter: Bool
+            switch selectedFilter {
+            case "Do zrobienia": matchesFilter = !entry.isCompleted
+            case "Ukończone": matchesFilter = entry.isCompleted
+            case "Własne": matchesFilter = !entry.isVerified
+            default: matchesFilter = true
+            }
+            return matchesSearch && matchesFilter
+        }
+    }
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
-
+            CompanionStyle.background.ignoresSafeArea()
             VStack(spacing: 0) {
                 header
-
                 Group {
                     switch selectedTab {
                     case .overview: overview
-                    case .map: emptyState(title: "Mapa Leonidy", subtitle: "Warstwa mapy pojawi się po zebraniu i weryfikacji danych lokalizacji.", symbol: "map")
+                    case .map: placeholder(title: "Mapa Leonidy", subtitle: "Mapa z filtrami i pinezkami trafi tutaj po zweryfikowaniu lokacji. Nie pokazujemy fikcyjnych współrzędnych.", symbol: "map")
                     case .checklist: checklist
-                    case .guides: emptyState(title: "Poradniki", subtitle: "Instrukcje będą oznaczone rozdziałem, spoilerami i źródłami.", symbol: "book.closed")
-                    case .collections: emptyState(title: "Kolekcje", subtitle: "Ubrania, fryzury, zegarki, pojazdy i znajdźki — bez fikcyjnych wpisów.", symbol: "shippingbox")
+                    case .guides: placeholder(title: "Poradniki", subtitle: "Instrukcje będą zawierały wymagania, ostrzeżenia o spoilerach i źródła.", symbol: "book.closed")
+                    case .collections: placeholder(title: "Kolekcje", subtitle: "Ubrania, fryzury, zegarki, pojazdy i przedmioty do zdobycia.", symbol: "shippingbox")
+                    case .progress: progressView
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-
                 tabBar
             }
         }
-        .tint(accent)
+        .tint(CompanionStyle.accent)
+        .sheet(isPresented: $showingEditor) {
+            ChecklistEditorView { title, category, notes in
+                modelContext.insert(ChecklistEntry(title: title, category: category, notes: notes))
+                try? modelContext.save()
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
     }
 
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("LEONIDA / FIELD GUIDE")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(2.2)
-                    .foregroundStyle(accent)
+                Text("LEONIDA  /  FIELD GUIDE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(2.1)
+                    .foregroundStyle(CompanionStyle.accent)
                 Text("GTA COMPANION")
-                    .font(.system(size: 23, weight: .black, design: .rounded))
+                    .font(.system(size: 22, weight: .black, design: .rounded))
                     .tracking(-0.7)
+                    .foregroundStyle(.white)
             }
             Spacer()
-            Image(systemName: "location.north.circle")
-                .font(.system(size: 25, weight: .light))
-                .foregroundStyle(.white.opacity(0.8))
-                .frame(width: 44, height: 44)
-                .background(.white.opacity(0.055), in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.08), lineWidth: 1))
+            Button {
+                if selectedTab == .checklist { showingEditor = true }
+                else { selectedTab = .checklist; showingEditor = true }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(CompanionStyle.accent)
+                    .frame(width: 40, height: 40)
+                    .background(CompanionStyle.accent.opacity(0.10), in: Circle())
+                    .overlay(Circle().stroke(CompanionStyle.accent.opacity(0.2), lineWidth: 1))
+            }
+            .accessibilityLabel("Dodaj własny wpis")
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 12)
-        .padding(.bottom, 18)
+        .padding(.horizontal, 21)
+        .padding(.top, 10)
+        .padding(.bottom, 16)
     }
 
     private var overview: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 19) {
                 ZStack(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 26)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color(red: 0.10, green: 0.28, blue: 0.34),
-                                    Color(red: 0.12, green: 0.12, blue: 0.24),
-                                    Color(red: 0.22, green: 0.08, blue: 0.20)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    Circle()
-                        .fill(accent.opacity(0.12))
-                        .frame(width: 210, height: 210)
-                        .blur(radius: 2)
-                        .offset(x: 210, y: -70)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("YOUR LEONIDA")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(2)
-                            .foregroundStyle(accent)
-                        Text("Każdy szczegół.
-Żadna strata.")
-                            .font(.system(size: 29, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text("Śledź postęp i pilnuj rzeczy, których nie da się później zdobyć.")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.72))
-                            .fixedSize(horizontal: false, vertical: true)
+                    LinearGradient(
+                        colors: [Color(red: 0.08, green: 0.29, blue: 0.35), Color(red: 0.10, green: 0.12, blue: 0.25), Color(red: 0.25, green: 0.08, blue: 0.22)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                    Circle().fill(CompanionStyle.accent.opacity(0.12)).frame(width: 230, height: 230).blur(radius: 3).offset(x: 190, y: -60)
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack(spacing: 7) {
+                            Circle().fill(CompanionStyle.accent).frame(width: 6, height: 6)
+                            Text("TWÓJ PRZEWODNIK PO LEONIDZIE")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.3).foregroundStyle(CompanionStyle.accent)
+                        }
+                        Text("Nie przegap\nżadnego szczegółu.")
+                            .font(.system(size: 29, weight: .bold, design: .rounded)).tracking(-0.8).foregroundStyle(.white)
+                        Text("Postępy, znajdźki i rzeczy, które łatwo przeoczyć.")
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.72))
                     }
                     .padding(22)
                 }
-                .frame(height: 205)
-                .clipShape(RoundedRectangle(cornerRadius: 26))
+                .frame(height: 190)
+                .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
 
-                HStack(spacing: 10) {
+                HStack(spacing: 9) {
                     statCard(value: "\(completedCount)", label: "UKOŃCZONE", symbol: "checkmark.circle")
-                    statCard(value: "\(entries.count)", label: "W BAZIE", symbol: "square.stack.3d.up")
-                    statCard(value: "—", label: "POSTĘP", symbol: "chart.bar")
+                    statCard(value: "\(entries.count)", label: "WPISY", symbol: "square.stack.3d.up")
+                    statCard(value: entries.isEmpty ? "—" : "\(Int(completion * 100))%", label: "POSTĘP", symbol: "chart.bar")
                 }
 
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionHeading("CENTRUM DOWODZENIA", detail: "STATUS")
-                    HStack(spacing: 12) {
-                        Image(systemName: "checkmark.shield")
-                            .font(.system(size: 20))
-                            .foregroundStyle(accent)
-                            .frame(width: 42, height: 42)
-                            .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Baza danych w przygotowaniu")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white)
-                            Text("Nie dodajemy niepotwierdzonych lokacji ani aktywności.")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.55))
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(15)
-                    .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.07), lineWidth: 1))
+                VStack(alignment: .leading, spacing: 11) {
+                    sectionHeading("POSTĘP GRY", trailing: entries.isEmpty ? "BRAK DANYCH" : "\(completedCount) / \(entries.count)")
+                    progressTrack
+                    Text(entries.isEmpty ? "Dodaj własne pozycje albo poczekaj na zweryfikowaną bazę gry." : "Postęp liczony na podstawie wpisów w Twojej checkliście.")
+                        .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
                 }
+                .padding(16)
+                .background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 19))
 
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionHeading("SZYBKI DOSTĘP", detail: "5 MODUŁÓW")
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        quickTile("Mapa", subtitle: "Leonida", symbol: "map", tab: .map)
-                        quickTile("Checklist", subtitle: "100% gry", symbol: "checklist", tab: .checklist)
-                        quickTile("Poradniki", subtitle: "Bez spoilerów", symbol: "book.closed", tab: .guides)
+                VStack(alignment: .leading, spacing: 11) {
+                    sectionHeading("MODUŁY", trailing: "SZYBKI DOSTĘP")
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                        quickTile("Mapa", subtitle: "Lokacje Leonidy", symbol: "map", tab: .map)
+                        quickTile("Checklist", subtitle: "Własne postępy", symbol: "checklist", tab: .checklist)
+                        quickTile("Poradniki", subtitle: "Krok po kroku", symbol: "book.closed", tab: .guides)
                         quickTile("Kolekcje", subtitle: "Rzeczy do zdobycia", symbol: "shippingbox", tab: .collections)
                     }
                 }
+                sourceNotice
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 19)
             .padding(.bottom, 22)
         }
     }
 
     private var checklist: some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionHeading("CHECKLISTA", trailing: "\(completedCount) / \(entries.count)")
+                TextField("Szukaj wpisów…", text: $searchText)
+                    .font(.system(size: 14))
+                    .padding(12)
+                    .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.07), lineWidth: 1))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(filters, id: \.self) { filter in
+                            Button { selectedFilter = filter } label: {
+                                Text(filter).font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(selectedFilter == filter ? CompanionStyle.background : .white.opacity(0.72))
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(selectedFilter == filter ? CompanionStyle.accent : Color.white.opacity(0.07), in: Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 19)
+            if visibleEntries.isEmpty {
+                Spacer()
+                emptyPanel(symbol: "checklist", title: entries.isEmpty ? "Twoja lista jest pusta" : "Brak pasujących wpisów", subtitle: entries.isEmpty ? "Dodaj własne zadanie przyciskiem +. Zweryfikowane elementy gry dodamy po sprawdzeniu źródeł." : "Zmień filtr albo wyszukiwaną frazę.")
+                Spacer()
+            } else {
+                List {
+                    ForEach(visibleEntries) { entry in
+                        HStack(spacing: 12) {
+                            Button {
+                                entry.isCompleted.toggle()
+                                try? modelContext.save()
+                            } label: {
+                                Image(systemName: entry.isCompleted ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 22))
+                                    .foregroundStyle(entry.isCompleted ? CompanionStyle.accent : .white.opacity(0.35))
+                            }
+                            .buttonStyle(.plain)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.title)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(entry.isCompleted ? .white.opacity(0.5) : .white)
+                                    .strikethrough(entry.isCompleted)
+                                HStack(spacing: 6) {
+                                    Text(entry.category.uppercased())
+                                    if !entry.isVerified { Text("WŁASNY WPIS") }
+                                }
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .tracking(0.7).foregroundStyle(CompanionStyle.muted)
+                            }
+                            Spacer()
+                        }
+                        .listRowBackground(CompanionStyle.panel)
+                        .listRowSeparatorTint(.white.opacity(0.06))
+                        .swipeActions {
+                            Button(role: .destructive) {
+                                modelContext.delete(entry)
+                                try? modelContext.save()
+                            } label: { Label("Usuń", systemImage: "trash") }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .listStyle(.plain)
+            }
+        }
+        .padding(.top, 3)
+    }
+
+    private var progressView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                sectionHeading("CHECKLISTA", detail: "OFFLINE")
-                Text("Twoje postępy będą zapisywane lokalnie na iPhonie. Wpisy trafią tutaj dopiero po weryfikacji ich wymagań i dostępności.")
-                    .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.62))
-                    .lineSpacing(4)
-                emptyPanel(symbol: "checklist", title: "Lista jest jeszcze pusta", subtitle: "Przygotowujemy zweryfikowaną bazę zadań i znajdziek.")
+                sectionHeading("TWÓJ POSTĘP", trailing: "LOKALNIE")
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(entries.isEmpty ? "—" : "\(Int(completion * 100))%")
+                        .font(.system(size: 42, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    progressTrack
+                    Text("\(completedCount) ukończonych z \(entries.count) zapisanych wpisów")
+                        .font(.system(size: 12)).foregroundStyle(CompanionStyle.muted)
+                }
+                .padding(18).background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+                HStack(spacing: 10) {
+                    statCard(value: "\(completedCount)", label: "UKOŃCZONE", symbol: "checkmark.circle")
+                    statCard(value: "\(entries.count - completedCount)", label: "POZOSTAŁE", symbol: "circle")
+                }
+                sourceNotice
             }
-            .padding(20)
+            .padding(19)
         }
     }
 
-    private func emptyState(title: String, subtitle: String, symbol: String) -> some View {
-        VStack(spacing: 14) {
-            Spacer()
-            Image(systemName: symbol)
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(accent)
-                .frame(width: 78, height: 78)
-                .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 24))
-            Text(title)
-                .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-            Text(subtitle)
-                .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.55))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 280)
-            Spacer()
+    private var progressTrack: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.08))
+                Capsule().fill(LinearGradient(colors: [CompanionStyle.accent, Color(red: 0.58, green: 0.48, blue: 0.95)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: proxy.size.width * completion)
+            }
         }
-        .padding(24)
+        .frame(height: 7)
+    }
+
+    private var sourceNotice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "checkmark.shield").foregroundStyle(CompanionStyle.accent)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Tylko sprawdzone informacje").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                Text("Nie publikujemy zmyślonych misji, lokacji ani warunków odblokowania.").font(.system(size: 10)).foregroundStyle(CompanionStyle.muted)
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 15))
+    }
+
+    private func placeholder(title: String, subtitle: String, symbol: String) -> some View {
+        VStack(spacing: 13) {
+            Spacer()
+            Image(systemName: symbol).font(.system(size: 31, weight: .light)).foregroundStyle(CompanionStyle.accent)
+                .frame(width: 72, height: 72).background(CompanionStyle.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 22))
+            Text(title).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            Text(subtitle).font(.system(size: 13)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center).frame(maxWidth: 290)
+            Text("MODUŁ W PRZYGOTOWANIU").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.4).foregroundStyle(CompanionStyle.accent.opacity(0.8)).padding(.top, 5)
+            Spacer()
+        }.padding(25)
     }
 
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(CompanionTab.allCases) { tab in
-                Button {
-                    selectedTab = tab
-                } label: {
+                Button { selectedTab = tab } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 17, weight: selectedTab == tab ? .semibold : .regular))
-                        Text(tab.rawValue)
-                            .font(.system(size: 9, weight: .semibold))
+                        Image(systemName: tab.symbol).font(.system(size: 16, weight: selectedTab == tab ? .semibold : .regular))
+                        Text(tab.rawValue).font(.system(size: 8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .foregroundStyle(selectedTab == tab ? accent : .white.opacity(0.42))
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 12)
-                    .padding(.bottom, 9)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                    .foregroundStyle(selectedTab == tab ? CompanionStyle.accent : .white.opacity(0.42))
+                    .frame(maxWidth: .infinity).padding(.top, 11).padding(.bottom, 8).contentShape(Rectangle())
+                }.buttonStyle(.plain)
             }
         }
         .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5)
-        }
+        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5) }
     }
 
     private func statCard(value: String, label: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Image(systemName: symbol)
-                .font(.system(size: 14))
-                .foregroundStyle(accent)
-            Text(value)
-                .font(.system(size: 23, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white)
-            Text(label)
-                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                .tracking(1)
-                .foregroundStyle(.white.opacity(0.45))
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(CompanionStyle.accent)
+            Text(value).font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(.white)
+            Text(label).font(.system(size: 8, weight: .bold, design: .monospaced)).tracking(0.7).foregroundStyle(CompanionStyle.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17))
-        .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.06), lineWidth: 1))
+        .frame(maxWidth: .infinity, alignment: .leading).padding(13)
+        .background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func sectionHeading(_ title: String, detail: String) -> some View {
+    private func sectionHeading(_ title: String, trailing: String) -> some View {
         HStack {
-            Text(title)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(1.7)
-                .foregroundStyle(.white.opacity(0.76))
+            Text(title).font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.5).foregroundStyle(.white.opacity(0.78))
             Spacer()
-            Text(detail)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(accent.opacity(0.8))
+            Text(trailing).font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(CompanionStyle.accent.opacity(0.85))
         }
     }
 
     private func quickTile(_ title: String, subtitle: String, symbol: String, tab: CompanionTab) -> some View {
-        Button {
-            selectedTab = tab
-        } label: {
-            HStack(spacing: 11) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17))
-                    .foregroundStyle(accent)
-                    .frame(width: 38, height: 38)
-                    .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+        Button { selectedTab = tab } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(CompanionStyle.accent)
+                    .frame(width: 36, height: 36).background(CompanionStyle.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 11))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                    Text(subtitle).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+                    Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    Text(subtitle).font(.system(size: 9)).foregroundStyle(CompanionStyle.muted)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(12)
-            .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17))
-            .overlay(RoundedRectangle(cornerRadius: 17).stroke(.white.opacity(0.06), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
+            .padding(11).background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+        }.buttonStyle(.plain)
     }
 
     private func emptyPanel(symbol: String, title: String, subtitle: String) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 25)).foregroundStyle(accent)
+        VStack(spacing: 9) {
+            Image(systemName: symbol).font(.system(size: 25)).foregroundStyle(CompanionStyle.accent)
             Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-            Text(subtitle).font(.system(size: 12)).foregroundStyle(.white.opacity(0.5)).multilineTextAlignment(.center)
+            Text(subtitle).font(.system(size: 11)).foregroundStyle(CompanionStyle.muted).multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
-        .padding(28)
-        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 20))
+        .frame(maxWidth: .infinity).padding(25).background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 19)).padding(.horizontal, 19)
     }
+}
 
-    private var completedCount: Int {
-        entries.filter(\.isCompleted).count
+private struct ChecklistEditorView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var category = "Ogólne"
+    @State private var notes = ""
+    let onSave: (String, String, String) -> Void
+    private let categories = ["Ogólne", "Misja", "Znajdźka", "Pojazd", "Ubranie", "Aktywność", "Sekret"]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Nowy wpis") {
+                    TextField("Nazwa zadania", text: $title)
+                    Picker("Kategoria", selection: $category) {
+                        ForEach(categories, id: \.self) { Text($0) }
+                    }
+                    TextField("Notatki (opcjonalnie)", text: $notes, axis: .vertical).lineLimit(2...4)
+                }
+                Section {
+                    Text("To prywatny wpis użytkownika — nie jest częścią zweryfikowanej bazy gry.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Dodaj do checklisty")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Anuluj") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Zapisz") {
+                        onSave(title.trimmingCharacters(in: .whitespacesAndNewlines), category, notes)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
     }
 }
