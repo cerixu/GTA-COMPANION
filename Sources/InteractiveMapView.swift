@@ -488,8 +488,6 @@ struct InteractiveMapView: View {
             Text("Pozycja pochodzi ze społecznościowej bazy GTADB. To nie jest oficjalna mapa Rockstar.")
                 .font(.system(size: 10))
                 .foregroundStyle(LeonidaMapStyle.muted)
-                .font(.system(size: 10))
-                .foregroundStyle(LeonidaMapStyle.muted)
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
