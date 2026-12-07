@@ -63,21 +63,17 @@ struct InteractiveMapView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \MapBookmark.createdAt, order: .reverse) private var bookmarks: [MapBookmark]
     @State private var landmarks: [LeonidaLandmark] = []
-    @State private var mapImage: UIImage?
-    @State private var isMapLoading = true
-    @State private var mapLoadError: String?
     @State private var isUsingCachedLandmarks = false
-    @State private var isUsingCachedMap = false
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var search = ""
     @State private var selectedCategory = "Wszystko"
     @State private var selectedLandmark: LeonidaLandmark?
     @State private var showPointList = false
-    @State private var zoom: CGFloat = 1
-    @State private var savedZoom: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var savedOffset: CGSize = .zero
+    @State private var zoom: CGFloat = 2
+    @State private var savedZoom: CGFloat = 2
+    @State private var offset: CGSize = CGSize(width: 250, height: 126)
+    @State private var savedOffset: CGSize = CGSize(width: 250, height: 126)
 
     private let categories = ["Wszystko", "Zapisane", "Hotele", "Restauracje", "Transport", "Handel", "Mieszkalne", "Rekreacja", "Przyroda", "Administracja", "Infrastruktura", "Budowa", "Pozostałe"]
 
@@ -146,16 +142,19 @@ struct InteractiveMapView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            searchBar
-            categoryBar
+        ZStack {
             mapArea
-            footer
+            VStack(spacing: 0) {
+                header
+                searchBar
+                categoryBar
+                Spacer(minLength: 0)
+                footer
+                    .padding(.bottom, 58)
+            }
         }
         .background(LeonidaMapStyle.background)
         .task { await loadLandmarks() }
-        .task { await loadMapImage() }
         .sheet(item: $selectedLandmark) { landmark in
             landmarkDetails(landmark)
                 .presentationDetents([.medium, .large])
@@ -188,10 +187,10 @@ struct InteractiveMapView: View {
             .accessibilityLabel(showPointList ? "Ukryj listę punktów" : "Pokaż listę punktów")
             Button {
                 withAnimation(.spring(response: 0.3)) {
-                    zoom = 1
-                    savedZoom = 1
-                    offset = .zero
-                    savedOffset = .zero
+                    zoom = 2
+                    savedZoom = 2
+                    offset = CGSize(width: 250, height: 126)
+                    savedOffset = offset
                 }
             } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -249,7 +248,7 @@ struct InteractiveMapView: View {
     private var mapArea: some View {
         GeometryReader { proxy in
             let viewport = proxy.size
-            let side = min(viewport.width, viewport.height)
+            let side: CGFloat = 1024
             let center = CGPoint(x: viewport.width / 2, y: viewport.height / 2)
             let mapOrigin = CGPoint(x: center.x - side / 2, y: center.y - side / 2)
 
@@ -257,35 +256,12 @@ struct InteractiveMapView: View {
                 Rectangle().fill(Color(red: 0.035, green: 0.055, blue: 0.085))
 
                 ZStack {
-                    Group {
-                        if let mapImage {
-                            Image(uiImage: mapImage)
-                                .resizable()
-                                .interpolation(.high)
-                                .scaledToFit()
-                        } else if isMapLoading {
-                            ProgressView().tint(LeonidaMapStyle.accent)
-                        } else {
-                            VStack(spacing: 9) {
-                                Image(systemName: "map").font(.system(size: 34))
-                                Text("Nie udało się wczytać mapy")
-                                    .font(.system(size: 12, weight: .semibold))
-                                Text(mapLoadError ?? "Sprawdź połączenie z internetem")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(LeonidaMapStyle.muted)
-                                    .multilineTextAlignment(.center)
-                                Button {
-                                    Task { await loadMapImage() }
-                                } label: {
-                                    Label("Ponów", systemImage: "arrow.clockwise")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(LeonidaMapStyle.accent)
-                                }
-                            }
-                            .foregroundStyle(.white.opacity(0.8))
-                            .padding(18)
-                        }
-                    }
+                    GTADBTileMapView(
+                        viewport: viewport,
+                        zoom: zoom,
+                        offset: offset,
+                        mapSide: side
+                    )
                     .frame(width: side, height: side)
 
                     Canvas { context, canvasSize in
@@ -407,7 +383,7 @@ struct InteractiveMapView: View {
                         VStack(spacing: 1) {
                             mapControl("plus") {
                                 withAnimation(.easeOut(duration: 0.18)) {
-                                    zoom = min(5, zoom + 0.35)
+                                    zoom = min(64, zoom * 1.41421356)
                                     savedZoom = zoom
                                     offset = clampedOffset(offset, side: side, viewport: viewport, zoom: zoom)
                                     savedOffset = offset
@@ -419,7 +395,7 @@ struct InteractiveMapView: View {
                                 .padding(.horizontal, 7)
                             mapControl("minus") {
                                 withAnimation(.easeOut(duration: 0.18)) {
-                                    zoom = max(1, zoom - 0.35)
+                                    zoom = max(1, zoom / 1.41421356)
                                     savedZoom = zoom
                                     offset = clampedOffset(offset, side: side, viewport: viewport, zoom: zoom)
                                     savedOffset = offset
@@ -477,7 +453,7 @@ struct InteractiveMapView: View {
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
-                        zoom = min(5, max(1, savedZoom * value.magnification))
+                        zoom = min(64, max(1, savedZoom * value.magnification))
                     }
                     .onEnded { _ in
                         savedZoom = zoom
@@ -500,7 +476,7 @@ struct InteractiveMapView: View {
                 Text("\(bookmarks.count) ZAPISANE  •  \(bookmarks.filter(\.isVisited).count) ODWIEDZONE")
                     .font(.system(size: 7, weight: .semibold, design: .monospaced))
                     .foregroundStyle(LeonidaMapStyle.muted)
-                if isUsingCachedMap || isUsingCachedLandmarks {
+                if isUsingCachedLandmarks {
                     Text("TRYB OFFLINE • DANE Z PAMIĘCI")
                         .font(.system(size: 7, weight: .bold, design: .monospaced))
                         .foregroundStyle(LeonidaMapStyle.accent)
@@ -639,102 +615,4 @@ struct InteractiveMapView: View {
         .background(LeonidaMapStyle.background)
     }
 
-    private func cacheURL(named name: String) -> URL {
-        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GTACompanionMapCache", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent(name)
-    }
-
-    @MainActor
-    private func loadMapImage() async {
-        isMapLoading = true
-        mapLoadError = nil
-        let imageCacheURL = cacheURL(named: "leonida-map-v1.png")
-        if let cachedData = try? Data(contentsOf: imageCacheURL),
-           let cachedImage = UIImage(data: cachedData) {
-            mapImage = cachedImage
-            isUsingCachedMap = true
-        }
-
-        do {
-            var request = URLRequest(url: LeonidaMapStyle.mapURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
-            request.setValue("image/*", forHTTPHeaderField: "Accept")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let image = UIImage(data: data) else {
-                throw URLError(.cannotDecodeContentData)
-            }
-            mapImage = image
-            try? data.write(to: imageCacheURL, options: .atomic)
-            isUsingCachedMap = false
-            isMapLoading = false
-        } catch {
-            if mapImage == nil {
-                mapLoadError = error.localizedDescription
-            }
-            isMapLoading = false
-        }
-    }
-
-    @MainActor
-    private func loadLandmarks() async {
-        isLoading = true
-        loadError = nil
-        let dataCacheURL = cacheURL(named: "leonida-landmarks-v1.json")
-        var data: Data
-        do {
-            var request = URLRequest(url: LeonidaMapStyle.dataURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            let (downloadedData, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-                throw URLError(.badServerResponse)
-            }
-            data = downloadedData
-            try data.write(to: dataCacheURL, options: .atomic)
-            isUsingCachedLandmarks = false
-        } catch {
-            guard let cachedData = try? Data(contentsOf: dataCacheURL) else {
-                loadError = error.localizedDescription
-                isLoading = false
-                return
-            }
-            data = cachedData
-            isUsingCachedLandmarks = true
-        }
-
-        do {
-            let object = try JSONSerialization.jsonObject(with: data)
-            guard let dictionary = object as? [String: [Any]] else {
-                throw URLError(.cannotParseResponse)
-            }
-            let parsed = dictionary.compactMap { key, values -> LeonidaLandmark? in
-                guard values.count > 6,
-                      let name = values[0] as? String,
-                      let coords = values[1] as? [NSNumber],
-                      coords.count >= 2 else { return nil }
-                let x = coords[0].doubleValue
-                let y = coords[1].doubleValue
-                guard x.isFinite, y.isFinite,
-                      (-16_384...16_384).contains(x),
-                      (-16_384...16_384).contains(y) else { return nil }
-                let tags = values[6] as? [String] ?? []
-                let realWorldAddress = values[3] as? String ?? ""
-                return LeonidaLandmark(
-                    id: key,
-                    name: name.components(separatedBy: ",").first ?? name,
-                    x: x,
-                    y: y,
-                    tags: tags,
-                    realWorldAddress: realWorldAddress
-                )
-            }
-            .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-            guard !parsed.isEmpty else { throw URLError(.cannotParseResponse) }
-            landmarks = parsed
-        } catch {
-            loadError = error.localizedDescription
-        }
-        isLoading = false
-    }
 }
