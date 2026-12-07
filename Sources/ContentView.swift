@@ -7,6 +7,7 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
     case checklist = "Lista"
     case guides = "Poradniki"
     case collections = "Kolekcje"
+    case fits = "GTA Fits"
     case progress = "Postęp"
 
     var id: String { rawValue }
@@ -17,6 +18,7 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
         case .checklist: "checklist"
         case .guides: "book.closed"
         case .collections: "shippingbox"
+        case .fits: "tshirt"
         case .progress: "chart.bar.xaxis"
         }
     }
@@ -66,7 +68,8 @@ struct ContentView: View {
                     case .map: placeholder(title: "Mapa Leonidy", subtitle: "Mapa z filtrami i pinezkami trafi tutaj po zweryfikowaniu lokacji. Nie pokazujemy fikcyjnych współrzędnych.", symbol: "map")
                     case .checklist: checklist
                     case .guides: placeholder(title: "Poradniki", subtitle: "Instrukcje będą zawierały wymagania, ostrzeżenia o spoilerach i źródła.", symbol: "book.closed")
-                    case .collections: placeholder(title: "Kolekcje", subtitle: "Ubrania, fryzury, zegarki, pojazdy i przedmioty do zdobycia.", symbol: "shippingbox")
+                    case .collections: placeholder(title: "Kolekcje", subtitle: "Zweryfikowane przedmioty do zdobycia.", symbol: "shippingbox")
+                    case .fits: GTAFitsView()
                     case .progress: progressView
                     }
                 }
@@ -163,6 +166,7 @@ struct ContentView: View {
                         quickTile("Checklist", subtitle: "Własne postępy", symbol: "checklist", tab: .checklist)
                         quickTile("Poradniki", subtitle: "Krok po kroku", symbol: "book.closed", tab: .guides)
                         quickTile("Kolekcje", subtitle: "Rzeczy do zdobycia", symbol: "shippingbox", tab: .collections)
+                        quickTile("GTA Fits", subtitle: "Stylizacje i kreator", symbol: "tshirt", tab: .fits)
                     }
                 }
                 sourceNotice
