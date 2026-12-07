@@ -83,6 +83,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .tint(CompanionStyle.accent)
+        .task { removeUnverifiedSeedEntries() }
         .sheet(isPresented: $showingEditor) {
             ChecklistEditorView { title, category, notes in
                 modelContext.insert(ChecklistEntry(title: title, category: category, notes: notes))
@@ -101,6 +102,14 @@ struct ContentView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
+    }
+
+    @MainActor
+    private func removeUnverifiedSeedEntries() {
+        let seededEntries = entries.filter { $0.id.hasPrefix("gta6-100-") }
+        guard !seededEntries.isEmpty else { return }
+        seededEntries.forEach(modelContext.delete)
+        try? modelContext.save()
     }
 
     private var header: some View {
