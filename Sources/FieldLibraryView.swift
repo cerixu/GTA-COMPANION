@@ -191,6 +191,7 @@ struct FieldLibraryView: View {
                 }
                 .scrollContentBackground(.hidden)
                 .listStyle(.plain)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .padding(.top, 4)
