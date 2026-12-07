@@ -152,11 +152,15 @@ struct ContentView: View {
             Text("GTA VI")
                 .font(.system(size: 25, weight: .black, design: .rounded))
                 .tracking(1.2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(.white)
-            Spacer()
+            Spacer(minLength: 8)
             Text("COMPANION")
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .tracking(2.4)
+                .tracking(2.0)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
                 .foregroundStyle(CompanionStyle.accent)
         }
         .padding(.horizontal, 20)
@@ -389,7 +393,7 @@ struct ContentView: View {
     }
 
     private var tabBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        GeometryReader { proxy in
             HStack(spacing: 0) {
                 ForEach(CompanionTab.allCases) { tab in
                     Button { selectedTab = tab } label: {
@@ -399,18 +403,18 @@ struct ContentView: View {
                             Text(tab.rawValue)
                                 .font(.system(size: 8, weight: .semibold))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.72)
+                                .minimumScaleFactor(0.65)
                         }
                         .foregroundStyle(selectedTab == tab ? CompanionStyle.accent : .white.opacity(0.48))
-                        .frame(width: 61, height: 54)
+                        .frame(width: proxy.size.width / CGFloat(CompanionTab.allCases.count), height: 54)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 5)
-            .frame(maxWidth: .infinity)
+            .frame(width: proxy.size.width, height: 54)
         }
+        .frame(height: 54)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5) }
         .background(CompanionStyle.background.opacity(0.96).ignoresSafeArea(edges: .bottom))
