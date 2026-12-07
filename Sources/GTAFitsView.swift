@@ -25,7 +25,13 @@ struct GTAFitsView: View {
             (!showingFavoritesOnly || $0.isFavorite) &&
             (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) ||
              $0.style.localizedCaseInsensitiveContains(search) ||
-             $0.character.localizedCaseInsensitiveContains(search))
+             $0.character.localizedCaseInsensitiveContains(search) ||
+             $0.top.localizedCaseInsensitiveContains(search) ||
+             $0.bottom.localizedCaseInsensitiveContains(search) ||
+             $0.shoes.localizedCaseInsensitiveContains(search) ||
+             $0.accessory.localizedCaseInsensitiveContains(search) ||
+             $0.hairstyle.localizedCaseInsensitiveContains(search) ||
+             $0.notes.localizedCaseInsensitiveContains(search))
         }
         switch sortMode {
         case "Nazwa A–Z": return matches.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -344,6 +350,15 @@ private struct FitDetailView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let data = outfit.imageData, let image = UIImage(data: data) {
+                    Section("Zdjęcie stylizacji") {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                }
                 Section("Podstawy") {
                     TextField("Nazwa stylizacji", text: $outfit.name)
                     Picker("Postać", selection: $outfit.character) {
