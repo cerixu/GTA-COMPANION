@@ -83,8 +83,7 @@ struct GTAFitsView: View {
             VStack(alignment: .leading, spacing: 15) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("TWÓJ STYL. TWOJA LEONIDA.").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.2).foregroundStyle(FitsPalette.accent)
-                    Text("Zbuduj zestaw.
-Pokaż go światu.").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("Zbuduj zestaw.\nPokaż go światu.").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     Text("Projektuj outfity Jasona i Lucii, zapisuj pomysły i przygotuj je do publikacji w społeczności.")
                         .font(.system(size: 12)).foregroundStyle(FitsPalette.muted)
                 }
