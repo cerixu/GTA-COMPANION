@@ -107,7 +107,7 @@ struct GTAFitsView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("PRIVATE STYLE LIBRARY").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.7).foregroundStyle(FitsPalette.accent)
+                Text("COMMUNITY OUTFITS").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.7).foregroundStyle(FitsPalette.accent)
                 Text("GTA FITS").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(.white)
             }
             Spacer()
@@ -119,39 +119,7 @@ struct GTAFitsView: View {
     }
 
     private var discover: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 15) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("TWÓJ STYL. TWOJA LEONIDA.").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.2).foregroundStyle(FitsPalette.accent)
-                    Text("Zbuduj zestaw.\nZachowaj swój styl.").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    Text("Projektuj outfity Jasona i Lucii. Wszystkie zestawy i zdjęcia pozostają na Twoim iPhonie.")
-                        .font(.system(size: 12)).foregroundStyle(FitsPalette.muted)
-                }
-                .padding(19).frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [Color(red: 0.08, green: 0.28, blue: 0.34), Color(red: 0.16, green: 0.08, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
-                HStack {
-                    Text("TWOJA PRYWATNA KOLEKCJA").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.2)
-                    Spacer()
-                    Text("OFFLINE").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(FitsPalette.accent)
-                }.foregroundStyle(.white.opacity(0.8))
-                VStack(alignment: .leading, spacing: 7) {
-                    Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(FitsPalette.accent)
-                    Text("Twoja szafa. Twoje projekty.").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    Text("Nie ma kont, serwera ani publikowania. Twoje stylizacje i zdjęcia są zapisywane lokalnie i dostępne bez internetu.")
-                        .font(.system(size: 11)).foregroundStyle(FitsPalette.muted)
-                }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(FitsPalette.panel, in: RoundedRectangle(cornerRadius: 17))
-                HStack {
-                    Text("TWOJE OSTATNIE PROJEKTY").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
-                    Spacer()
-                    Button("Zobacz wszystkie") { section = "Moja szafa" }.font(.system(size: 10, weight: .semibold)).foregroundStyle(FitsPalette.accent)
-                }.foregroundStyle(.white.opacity(0.8))
-                if outfits.isEmpty {
-                    emptyState
-                } else {
-                    ForEach(outfits.prefix(3)) { outfit in outfitCard(outfit) }
-                }
-            }.padding(.horizontal, 19).padding(.bottom, 25)
-        }
+        OnlineFitsView()
     }
 
     private var wardrobe: some View {
