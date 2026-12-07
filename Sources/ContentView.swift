@@ -77,10 +77,10 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+
+                tabBar
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
         }
         .tint(CompanionStyle.accent)
         .task { seedVerifiedChecklistIfNeeded() }
