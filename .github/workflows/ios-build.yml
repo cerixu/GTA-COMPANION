@@ -5,23 +5,15 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "Sources/**"
-      - "project.yml"
-      - ".github/workflows/ios-build.yml"
 
 permissions:
   contents: read
 
-concurrency:
-  group: ios-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build unsigned iOS IPA
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,8 +29,14 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Validate generated project
+        run: |
+          test -f GTACompanion.xcodeproj/project.pbxproj
+          xcodebuild -list -project GTACompanion.xcodeproj
+
       - name: Build for iPhone
         run: |
+          set -o pipefail
           xcodebuild \
             -project GTACompanion.xcodeproj \
             -scheme GTACompanion \
@@ -56,7 +54,8 @@ jobs:
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/
           cd build
-          zip -qr GTA-Companion-unsigned.ipa Payload
+          /usr/bin/zip -qr GTA-Companion-unsigned.ipa Payload
+          test -s GTA-Companion-unsigned.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
@@ -64,4 +63,4 @@ jobs:
           name: GTA-Companion-unsigned-IPA
           path: build/GTA-Companion-unsigned.ipa
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
