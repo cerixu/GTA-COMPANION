@@ -77,11 +77,16 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                tabBar
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selectedTab != .map { tabBar }
+        }
+        .overlay(alignment: .bottom) {
+            if selectedTab == .map { tabBar }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .tint(CompanionStyle.accent)
         .task { removeUnverifiedSeedEntries() }
         .sheet(isPresented: $showingEditor) {
