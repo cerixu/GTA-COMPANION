@@ -640,8 +640,10 @@ struct InteractiveMapView: View {
     }
 
     private func cacheURL(named name: String) -> URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(name)
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("GTACompanionMapCache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appendingPathComponent(name)
     }
 
     @MainActor
@@ -663,8 +665,8 @@ struct InteractiveMapView: View {
                   let image = UIImage(data: data) else {
                 throw URLError(.cannotDecodeContentData)
             }
-            try data.write(to: imageCacheURL, options: .atomic)
             mapImage = image
+            try? data.write(to: imageCacheURL, options: .atomic)
             isUsingCachedMap = false
             isMapLoading = false
         } catch {
