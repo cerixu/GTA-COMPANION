@@ -1,207 +1,318 @@
 import SwiftUI
-import UIKit
-import WebKit
 
 private enum LeonidaMapStyle {
     static let background = Color(red: 0.035, green: 0.045, blue: 0.075)
+    static let panel = Color(red: 0.075, green: 0.085, blue: 0.12)
     static let accent = Color(red: 0.30, green: 0.88, blue: 0.92)
     static let muted = Color.white.opacity(0.58)
-    static let address = URL(string: "https://gtatown.com/map")!
+    static let mapURL = URL(string: "https://api.gtadb.org/staticmap?gta=6&x=0&y=0&w=2048&h=2048&scale=0.0625")!
+    static let dataURL = URL(string: "https://raw.githubusercontent.com/rolux/gtadb.org/main/map/data/6/landmarks.json")!
 }
 
-/// Full-height interactive GTA VI map. Map data and marker tools are supplied by GTA Town.
+private struct LeonidaLandmark: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let x: Double
+    let y: Double
+    let tags: [String]
+
+    var category: String {
+        if tags.contains(where: { $0.contains("hair") || $0.contains("clothes") || $0.contains("tattoo") }) { return "Styl" }
+        if tags.contains(where: { $0.contains("weapon") || $0.contains("gun") || $0.contains("crime") }) { return "Broń" }
+        if tags.contains(where: { $0.contains("food") || $0.contains("bar") || $0.contains("restaurant") }) { return "Jedzenie" }
+        if tags.contains(where: { $0.contains("vehicle") || $0.contains("transport") }) { return "Transport" }
+        if tags.contains(where: { $0.contains("activity") || $0.contains("sport") || $0.contains("leisure") }) { return "Aktywności" }
+        return "Miejsca"
+    }
+
+    var mapPoint: CGPoint {
+        CGPoint(x: (x + 16_384) / 32_768, y: (16_384 - y) / 32_768)
+    }
+}
+
 struct InteractiveMapView: View {
+    @State private var landmarks: [LeonidaLandmark] = []
     @State private var isLoading = true
-    @State private var loadError = false
-    @State private var reloadID = 0
+    @State private var loadError: String?
+    @State private var search = ""
+    @State private var selectedCategory = "Wszystko"
+    @State private var selectedLandmark: LeonidaLandmark?
+    @State private var zoom: CGFloat = 1
+    @State private var savedZoom: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var savedOffset: CGSize = .zero
+
+    private let categories = ["Wszystko", "Miejsca", "Styl", "Broń", "Jedzenie", "Transport", "Aktywności"]
+
+    private var filteredLandmarks: [LeonidaLandmark] {
+        landmarks.filter {
+            (selectedCategory == "Wszystko" || $0.category == selectedCategory) &&
+            (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search) || $0.tags.joined(separator: " ").localizedCaseInsensitiveContains(search))
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            mapToolbar
-            ZStack {
-                GTAInteractiveWebView(reloadID: reloadID,
-                                      isLoading: $isLoading,
-                                      loadError: $loadError)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if isLoading && !loadError {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                            .tint(LeonidaMapStyle.accent)
-                            .scaleEffect(1.15)
-                        Text("ŁADOWANIE MAPY LEONIDY")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(1.4)
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-                    .padding(20)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
-                    .allowsHitTesting(false)
-                }
-
-                if loadError {
-                    errorPanel
-                }
-            }
+            header
+            searchBar
+            categoryBar
+            mapArea
+            footer
         }
         .background(LeonidaMapStyle.background)
+        .task { await loadLandmarks() }
+        .sheet(item: $selectedLandmark) { landmark in
+            landmarkDetails(landmark)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
     }
 
-    private var mapToolbar: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("LEONIDA")
                     .font(.system(size: 17, weight: .black, design: .rounded))
-                    .tracking(1.1)
+                    .tracking(1.2)
                     .foregroundStyle(.white)
-                Text("INTERACTIVE MAP • GTA VI")
+                Text("MAPA GRY • SPOŁECZNOŚCIOWE DANE GTADB")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .tracking(1.1)
+                    .tracking(0.8)
                     .foregroundStyle(LeonidaMapStyle.accent)
             }
-            Spacer(minLength: 4)
+            Spacer()
             Button {
-                isLoading = true
-                loadError = false
-                reloadID += 1
+                withAnimation(.spring(response: 0.3)) {
+                    zoom = 1
+                    savedZoom = 1
+                    offset = .zero
+                    savedOffset = .zero
+                }
             } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 14, weight: .semibold))
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.09), in: Circle())
+                    .background(.white.opacity(0.08), in: Circle())
             }
-            .accessibilityLabel("Odśwież mapę")
+            .accessibilityLabel("Resetuj przybliżenie")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+    }
 
-            ShareLink(item: LeonidaMapStyle.address) {
-                Image(systemName: "safari")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.black)
-                    .frame(width: 38, height: 38)
-                    .background(LeonidaMapStyle.accent, in: Circle())
+    private var searchBar: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass").foregroundStyle(LeonidaMapStyle.muted)
+            TextField("Szukaj miejsca lub punktu…", text: $search)
+                .font(.system(size: 13))
+                .foregroundStyle(.white)
+                .autocorrectionDisabled()
+            if !search.isEmpty {
+                Button { search = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(LeonidaMapStyle.muted)
+                }
             }
-            .accessibilityLabel("Otwórz mapę w Safari")
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 42)
+        .background(LeonidaMapStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 15)
+        .padding(.bottom, 8)
+    }
+
+    private var categoryBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(categories, id: \.self) { category in
+                    Button { selectedCategory = category } label: {
+                        Text(category.uppercased())
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(selectedCategory == category ? Color.black : .white.opacity(0.72))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .background(selectedCategory == category ? LeonidaMapStyle.accent : Color.white.opacity(0.07), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 15)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private var mapArea: some View {
+        GeometryReader { proxy in
+            let side = max(proxy.size.width, proxy.size.height)
+            ZStack {
+                Rectangle().fill(Color(red: 0.06, green: 0.10, blue: 0.14))
+                AsyncImage(url: LeonidaMapStyle.mapURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().interpolation(.high).scaledToFit()
+                    } else if phase.error != nil {
+                        VStack(spacing: 8) {
+                            Image(systemName: "map").font(.system(size: 34))
+                            Text("Nie udało się pobrać podkładu mapy")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("Sprawdź połączenie z internetem")
+                                .font(.system(size: 10)).foregroundStyle(LeonidaMapStyle.muted)
+                        }
+                        .foregroundStyle(.white.opacity(0.8))
+                    } else {
+                        ProgressView().tint(LeonidaMapStyle.accent)
+                    }
+                }
+                .frame(width: side, height: side)
+                Canvas { context, size in
+                    for landmark in filteredLandmarks {
+                        let p = landmark.mapPoint
+                        let point = CGPoint(x: p.x * size.width, y: p.y * size.height)
+                        let radius: CGFloat = selectedLandmark?.id == landmark.id ? 6 : 2.6
+                        let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+                        let color = selectedLandmark?.id == landmark.id ? LeonidaMapStyle.accent : Color(red: 1, green: 0.72, blue: 0.28)
+                        context.fill(Path(ellipseIn: rect), with: .color(color.opacity(selectedLandmark?.id == landmark.id ? 1 : 0.82)))
+                    }
+                }
+                .frame(width: side, height: side)
+                .contentShape(Rectangle())
+                .gesture(SpatialTapGesture().onEnded { value in
+                    let center = CGPoint(x: side / 2, y: side / 2)
+                    let unscaled = CGPoint(
+                        x: (value.location.x - center.x - offset.width) / zoom + center.x,
+                        y: (value.location.y - center.y - offset.height) / zoom + center.y
+                    )
+                    let nearest = filteredLandmarks.min { a, b in
+                        distance(a.mapPoint, unscaled, side: side) < distance(b.mapPoint, unscaled, side: side)
+                    }
+                    if let nearest, distance(nearest.mapPoint, unscaled, side: side) < 28 {
+                        selectedLandmark = nearest
+                    }
+                })
+                .scaleEffect(zoom)
+                .offset(offset)
+                .gesture(
+                    DragGesture()
+                        .onChanged { value in
+                            offset = CGSize(width: savedOffset.width + value.translation.width, height: savedOffset.height + value.translation.height)
+                        }
+                        .onEnded { _ in savedOffset = offset }
+                )
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { value in zoom = min(5, max(1, savedZoom * value.magnification)) }
+                        .onEnded { _ in savedZoom = zoom }
+                )
+
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 1) {
+                            mapControl("plus") { zoom = min(5, zoom + 0.35); savedZoom = zoom }
+                            Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.horizontal, 7)
+                            mapControl("minus") { zoom = max(1, zoom - 0.35); savedZoom = zoom }
+                        }
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(12)
+                    }
+                }
+            }
+            .clipped()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Circle().fill(LeonidaMapStyle.accent).frame(width: 6, height: 6)
+            Text(isLoading ? "WCZYTYWANIE PUNKTÓW…" : "(filteredLandmarks.count) PUNKTÓW")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.8))
+            Spacer()
+            Text("SZCZYPANIE = ZOOM  •  PRZESUŃ MAPĘ")
+                .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                .foregroundStyle(LeonidaMapStyle.muted)
         }
         .padding(.horizontal, 15)
-        .padding(.vertical, 8)
-        .background(LeonidaMapStyle.background)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5)
-        }
+        .padding(.vertical, 9)
+        .background(LeonidaMapStyle.panel)
+        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.07)).frame(height: 0.5) }
     }
 
-    private var errorPanel: some View {
-        VStack(spacing: 13) {
-            Image(systemName: "map.fill")
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(LeonidaMapStyle.accent)
-            Text("MAPA NIE ODPOWIADA")
-                .font(.system(size: 15, weight: .black, design: .rounded))
+    private func mapControl(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
-            Text("Sprawdź połączenie z internetem. Możesz ponowić ładowanie albo otworzyć pełną mapę w Safari.")
-                .font(.system(size: 12))
-                .foregroundStyle(LeonidaMapStyle.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Button {
-                isLoading = true
-                loadError = false
-                reloadID += 1
-            } label: {
-                Label("Załaduj ponownie", systemImage: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 17)
-                    .padding(.vertical, 11)
-                    .background(LeonidaMapStyle.accent, in: Capsule())
-            }
-            Link("Otwórz GTA Town w Safari", destination: LeonidaMapStyle.address)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
+                .frame(width: 38, height: 36)
         }
-        .padding(25)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .buttonStyle(.plain)
+    }
+
+    private func distance(_ point: CGPoint, _ location: CGPoint, side: CGFloat) -> CGFloat {
+        hypot(point.x * side - location.x, point.y * side - location.y)
+    }
+
+    private func landmarkDetails(_ landmark: LeonidaLandmark) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text("PUNKT NA MAPIE")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .tracking(1.3)
+                .foregroundStyle(LeonidaMapStyle.accent)
+            Text(landmark.name)
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+            Text("ID: \(landmark.id)  •  \(landmark.category.uppercased())")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundStyle(LeonidaMapStyle.muted)
+            Text("Współrzędne gry: X \(Int(landmark.x)), Y \(Int(landmark.y))")
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.85))
+            if !landmark.tags.isEmpty {
+                Text(landmark.tags.joined(separator: "  ·  "))
+                    .font(.system(size: 11))
+                    .foregroundStyle(LeonidaMapStyle.muted)
+            }
+            Spacer()
+            Text("Pozycja pochodzi ze społecznościowej bazy GTADB. To nie jest oficjalna mapa Rockstar.")
+                .font(.system(size: 10))
+                .foregroundStyle(LeonidaMapStyle.muted)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(LeonidaMapStyle.background)
     }
-}
 
-private struct GTAInteractiveWebView: UIViewRepresentable {
-    let reloadID: Int
-    @Binding var isLoading: Bool
-    @Binding var loadError: Bool
-
-    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
-        configuration.allowsInlineMediaPlayback = true
-        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
-
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
-        webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 0.035, green: 0.045, blue: 0.075, alpha: 1)
-        webView.scrollView.backgroundColor = webView.backgroundColor
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.bounces = false
-        webView.allowsBackForwardNavigationGestures = true
-        webView.isInspectable = false
-        context.coordinator.load(in: webView)
-        return webView
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.parent = self
-        if context.coordinator.lastReloadID != reloadID {
-            context.coordinator.lastReloadID = reloadID
-            context.coordinator.load(in: webView)
-        }
-    }
-
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        var parent: GTAInteractiveWebView
-        var lastReloadID = 0
-
-        init(parent: GTAInteractiveWebView) { self.parent = parent }
-
-        func load(in webView: WKWebView) {
-            parent.isLoading = true
-            parent.loadError = false
-            var request = URLRequest(url: LeonidaMapStyle.address,
-                                     cachePolicy: .returnCacheDataElseLoad,
-                                     timeoutInterval: 45)
-            request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-                             forHTTPHeaderField: "User-Agent")
-            webView.load(request)
-        }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            parent.isLoading = false
-            parent.loadError = false
-        }
-
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            showFailure(error)
-        }
-
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            showFailure(error)
-        }
-
-        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
-                webView.load(URLRequest(url: url))
+    @MainActor
+    private func loadLandmarks() async {
+        isLoading = true
+        loadError = nil
+        do {
+            var request = URLRequest(url: LeonidaMapStyle.dataURL, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 30)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw URLError(.badServerResponse)
             }
-            return nil
-        }
-
-        private func showFailure(_ error: Error) {
-            if (error as NSError).code == NSURLErrorCancelled { return }
-            parent.isLoading = false
-            parent.loadError = true
+            let object = try JSONSerialization.jsonObject(with: data)
+            guard let dictionary = object as? [String: [Any]] else {
+                throw URLError(.cannotParseResponse)
+            }
+            landmarks = dictionary.compactMap { key, values in
+                guard values.count > 1,
+                      let name = values[0] as? String,
+                      let coords = values[1] as? [NSNumber],
+                      coords.count >= 2 else { return nil }
+                let tags = values.count > 6 ? (values[6] as? [String] ?? []) : []
+                return LeonidaLandmark(id: key, name: name.components(separatedBy: ",").first ?? name,
+                                       x: coords[0].doubleValue, y: coords[1].doubleValue, tags: tags)
+            }
+            .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+            isLoading = false
+        } catch {
+            loadError = error.localizedDescription
+            isLoading = false
         }
     }
 }
