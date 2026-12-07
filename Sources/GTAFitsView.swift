@@ -318,7 +318,18 @@ private struct FitCreatorView: View {
                 }
             }
             .onChange(of: selectedPhoto) { _, item in
-                Task { photoData = try? await item?.loadTransferable(type: Data.self) }
+                Task {
+                    guard let data = try? await item?.loadTransferable(type: Data.self),
+                          let source = UIImage(data: data) else { return }
+                    let longestSide = max(source.size.width, source.size.height)
+                    let scale = min(1, 1400 / max(longestSide, 1))
+                    let targetSize = CGSize(width: source.size.width * scale, height: source.size.height * scale)
+                    let renderer = UIGraphicsImageRenderer(size: targetSize)
+                    let resized = renderer.image { _ in
+                        source.draw(in: CGRect(origin: .zero, size: targetSize))
+                    }
+                    photoData = resized.jpegData(compressionQuality: 0.78)
+                }
             }
             .navigationTitle("Kreator stylizacji")
             .navigationBarTitleDisplayMode(.inline)
