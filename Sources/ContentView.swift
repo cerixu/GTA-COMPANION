@@ -66,7 +66,7 @@ struct ContentView: View {
                 Group {
                     switch selectedTab {
                     case .overview: overview
-                    case .map: FieldLibraryView(kind: .location)
+                    case .map: InteractiveMapView()
                     case .checklist: checklist
                     case .guides: FieldLibraryView(kind: .guide)
                     case .collections: FieldLibraryView(kind: .collection)
