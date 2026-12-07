@@ -22,7 +22,7 @@ struct InteractiveMapView: View {
                 GTAInteractiveWebView(reloadID: reloadID,
                                       isLoading: $isLoading,
                                       loadError: $loadError)
-                    .ignoresSafeArea(edges: .bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if isLoading && !loadError {
                     VStack(spacing: 10) {
