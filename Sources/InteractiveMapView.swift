@@ -393,12 +393,27 @@ struct InteractiveMapView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            Circle().fill(LeonidaMapStyle.accent).frame(width: 6, height: 6)
-            Text(isLoading ? "WCZYTYWANIE PUNKTÓW…" : "\(filteredLandmarks.count) PUNKTÓW")
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.8))
-            Spacer()
+        HStack(spacing: 9) {
+            Circle().fill(loadError == nil ? LeonidaMapStyle.accent : Color.orange).frame(width: 6, height: 6)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isLoading ? "WCZYTYWANIE PUNKTÓW…" : "\(filteredLandmarks.count) PUNKTÓW NA MAPIE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text("\(bookmarks.count) ZAPISANE  •  \(bookmarks.filter(\.isVisited).count) ODWIEDZONE")
+                    .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(LeonidaMapStyle.muted)
+            }
+            Spacer(minLength: 4)
+            if loadError != nil {
+                Button {
+                    Task { await loadLandmarks() }
+                } label: {
+                    Label("Ponów", systemImage: "arrow.clockwise")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(LeonidaMapStyle.accent)
+                }
+                .buttonStyle(.plain)
+            }
             VStack(alignment: .trailing, spacing: 2) {
                 Text("GTADB • CC BY 4.0")
                     .font(.system(size: 8, weight: .bold, design: .monospaced))
