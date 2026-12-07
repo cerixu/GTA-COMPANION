@@ -16,15 +16,42 @@ private struct LeonidaLandmark: Identifiable, Hashable {
     let y: Double
     let tags: [String]
 
+    private var normalizedTags: Set<String> {
+        Set(tags.map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "#@ ")) })
+    }
+
     var category: String {
-        if tags.contains(where: { $0.contains("hair") || $0.contains("clothes") || $0.contains("tattoo") }) { return "Styl" }
-        if tags.contains(where: { $0.contains("weapon") || $0.contains("gun") || $0.contains("crime") }) { return "Broń" }
-        if tags.contains(where: { $0.contains("food") || $0.contains("bar") || $0.contains("restaurant") }) { return "Jedzenie" }
-        if tags.contains(where: { $0.contains("vehicle") || $0.contains("transport") }) { return "Transport" }
-        if tags.contains(where: { $0.contains("activity") || $0.contains("sport") || $0.contains("leisure") }) { return "Aktywności" }
+        if normalizedTags.contains("hair") { return "Fryzury" }
+        if normalizedTags.contains("clothes") || normalizedTags.contains("shoes") { return "Ubrania" }
+        if normalizedTags.contains("tattoo") || normalizedTags.contains("tattoos") { return "Tatuaże" }
+        if normalizedTags.contains("weapon") || normalizedTags.contains("weapons") ||
+            normalizedTags.contains("gun") || normalizedTags.contains("guns") ||
+            normalizedTags.contains("crime") { return "Broń" }
+        if normalizedTags.contains("food") || normalizedTags.contains("restaurant") ||
+            normalizedTags.contains("bar") || normalizedTags.contains("fastfood") { return "Jedzenie" }
+        if normalizedTags.contains("vehicle") || normalizedTags.contains("transport") ||
+            normalizedTags.contains("transportation") || normalizedTags.contains("bus") ||
+            normalizedTags.contains("train") || normalizedTags.contains("metro") ||
+            normalizedTags.contains("airport") || normalizedTags.contains("marina") { return "Transport" }
+        if normalizedTags.contains("activity") || normalizedTags.contains("sport") ||
+            normalizedTags.contains("tennis") || normalizedTags.contains("gym") ||
+            normalizedTags.contains("leisure") || normalizedTags.contains("racetrack") ||
+            normalizedTags.contains("events") { return "Aktywności" }
         return "Miejsca"
     }
 
+    var markerColor: Color {
+        switch category {
+        case "Fryzury": return Color(red: 0.96, green: 0.40, blue: 0.72)
+        case "Ubrania": return Color(red: 0.55, green: 0.68, blue: 1.00)
+        case "Tatuaże": return Color(red: 0.72, green: 0.52, blue: 0.96)
+        case "Broń": return Color(red: 1.00, green: 0.36, blue: 0.30)
+        case "Jedzenie": return Color(red: 1.00, green: 0.68, blue: 0.28)
+        case "Transport": return Color(red: 0.30, green: 0.82, blue: 0.94)
+        case "Aktywności": return Color(red: 0.40, green: 0.86, blue: 0.56)
+        default: return Color(red: 0.92, green: 0.78, blue: 0.44)
+        }
+    }
     var mapPoint: CGPoint {
         CGPoint(x: (x + 16_384) / 32_768, y: (16_384 - y) / 32_768)
     }
@@ -42,7 +69,7 @@ struct InteractiveMapView: View {
     @State private var offset: CGSize = .zero
     @State private var savedOffset: CGSize = .zero
 
-    private let categories = ["Wszystko", "Miejsca", "Styl", "Broń", "Jedzenie", "Transport", "Aktywności"]
+    private let categories = ["Wszystko", "Fryzury", "Ubrania", "Tatuaże", "Broń", "Jedzenie", "Transport", "Aktywności", "Miejsca"]
 
     private var filteredLandmarks: [LeonidaLandmark] {
         landmarks.filter {
@@ -171,7 +198,7 @@ struct InteractiveMapView: View {
                         let point = CGPoint(x: p.x * size.width, y: p.y * size.height)
                         let radius: CGFloat = selectedLandmark?.id == landmark.id ? 6 : 2.6
                         let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
-                        let color = selectedLandmark?.id == landmark.id ? LeonidaMapStyle.accent : Color(red: 1, green: 0.72, blue: 0.28)
+                        let color = selectedLandmark?.id == landmark.id ? LeonidaMapStyle.accent : landmark.markerColor
                         context.fill(Path(ellipseIn: rect), with: .color(color.opacity(selectedLandmark?.id == landmark.id ? 1 : 0.82)))
                     }
                 }
