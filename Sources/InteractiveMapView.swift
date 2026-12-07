@@ -143,7 +143,7 @@ struct InteractiveMapView: View {
 
     private var mapArea: some View {
         GeometryReader { proxy in
-            let side = max(proxy.size.width, proxy.size.height)
+            let side = min(proxy.size.width, proxy.size.height)
             ZStack {
                 Rectangle().fill(Color(red: 0.06, green: 0.10, blue: 0.14))
                 AsyncImage(url: LeonidaMapStyle.mapURL) { phase in
@@ -163,6 +163,8 @@ struct InteractiveMapView: View {
                     }
                 }
                 .frame(width: side, height: side)
+                .scaleEffect(zoom)
+                .offset(offset)
                 Canvas { context, size in
                     for landmark in filteredLandmarks {
                         let p = landmark.mapPoint
