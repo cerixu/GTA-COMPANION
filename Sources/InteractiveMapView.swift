@@ -170,83 +170,161 @@ struct InteractiveMapView: View {
 
     private var mapArea: some View {
         GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
+            let viewport = proxy.size
+            let side = min(viewport.width, viewport.height)
+            let center = CGPoint(x: viewport.width / 2, y: viewport.height / 2)
+            let mapOrigin = CGPoint(x: center.x - side / 2, y: center.y - side / 2)
+
             ZStack {
-                Rectangle().fill(Color(red: 0.06, green: 0.10, blue: 0.14))
-                AsyncImage(url: LeonidaMapStyle.mapURL) { phase in
-                    if let image = phase.image {
-                        image.resizable().interpolation(.high).scaledToFit()
-                    } else if phase.error != nil {
-                        VStack(spacing: 8) {
-                            Image(systemName: "map").font(.system(size: 34))
-                            Text("Nie udało się pobrać podkładu mapy")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text("Sprawdź połączenie z internetem")
-                                .font(.system(size: 10)).foregroundStyle(LeonidaMapStyle.muted)
+                Rectangle().fill(Color(red: 0.035, green: 0.055, blue: 0.085))
+
+                ZStack {
+                    AsyncImage(url: LeonidaMapStyle.mapURL) { phase in
+                        if let image = phase.image {
+                            image
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                        } else if phase.error != nil {
+                            VStack(spacing: 8) {
+                                Image(systemName: "map").font(.system(size: 34))
+                                Text("Nie udało się pobrać podkładu mapy")
+                                    .font(.system(size: 12, weight: .semibold))
+                                Text("Sprawdź połączenie z internetem")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(LeonidaMapStyle.muted)
+                            }
+                            .foregroundStyle(.white.opacity(0.8))
+                        } else {
+                            ProgressView().tint(LeonidaMapStyle.accent)
                         }
-                        .foregroundStyle(.white.opacity(0.8))
-                    } else {
-                        ProgressView().tint(LeonidaMapStyle.accent)
                     }
+                    .frame(width: side, height: side)
+
+                    Canvas { context, canvasSize in
+                        for landmark in filteredLandmarks {
+                            let point = CGPoint(
+                                x: landmark.mapPoint.x * canvasSize.width,
+                                y: landmark.mapPoint.y * canvasSize.height
+                            )
+                            let radius: CGFloat = selectedLandmark?.id == landmark.id ? 7 : 3.2
+                            let rect = CGRect(
+                                x: point.x - radius,
+                                y: point.y - radius,
+                                width: radius * 2,
+                                height: radius * 2
+                            )
+                            let color = selectedLandmark?.id == landmark.id
+                                ? LeonidaMapStyle.accent
+                                : landmark.markerColor
+                            context.fill(
+                                Path(ellipseIn: rect),
+                                with: .color(color.opacity(selectedLandmark?.id == landmark.id ? 1 : 0.9))
+                            )
+                            if selectedLandmark?.id == landmark.id {
+                                let ring = CGRect(
+                                    x: point.x - 12,
+                                    y: point.y - 12,
+                                    width: 24,
+                                    height: 24
+                                )
+                                context.stroke(
+                                    Path(ellipseIn: ring),
+                                    with: .color(LeonidaMapStyle.accent.opacity(0.8)),
+                                    lineWidth: 1.5
+                                )
+                            }
+                        }
+                    }
+                    .frame(width: side, height: side)
+                    .allowsHitTesting(false)
                 }
                 .frame(width: side, height: side)
                 .scaleEffect(zoom)
                 .offset(offset)
-                Canvas { context, size in
-                    for landmark in filteredLandmarks {
-                        let p = landmark.mapPoint
-                        let point = CGPoint(x: p.x * size.width, y: p.y * size.height)
-                        let radius: CGFloat = selectedLandmark?.id == landmark.id ? 6 : 2.6
-                        let rect = CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
-                        let color = selectedLandmark?.id == landmark.id ? LeonidaMapStyle.accent : landmark.markerColor
-                        context.fill(Path(ellipseIn: rect), with: .color(color.opacity(selectedLandmark?.id == landmark.id ? 1 : 0.82)))
-                    }
-                }
-                .frame(width: side, height: side)
-                .contentShape(Rectangle())
-                .gesture(SpatialTapGesture().onEnded { value in
-                    let center = CGPoint(x: side / 2, y: side / 2)
-                    let unscaled = CGPoint(
-                        x: (value.location.x - center.x - offset.width) / zoom + center.x,
-                        y: (value.location.y - center.y - offset.height) / zoom + center.y
-                    )
-                    let nearest = filteredLandmarks.min { a, b in
-                        distance(a.mapPoint, unscaled, side: side) < distance(b.mapPoint, unscaled, side: side)
-                    }
-                    if let nearest, distance(nearest.mapPoint, unscaled, side: side) < 28 {
-                        selectedLandmark = nearest
-                    }
-                })
-                .scaleEffect(zoom)
-                .offset(offset)
-                .gesture(
-                    DragGesture()
-                        .onChanged { value in
-                            offset = CGSize(width: savedOffset.width + value.translation.width, height: savedOffset.height + value.translation.height)
-                        }
-                        .onEnded { _ in savedOffset = offset }
-                )
-                .simultaneousGesture(
-                    MagnifyGesture()
-                        .onChanged { value in zoom = min(5, max(1, savedZoom * value.magnification)) }
-                        .onEnded { _ in savedZoom = zoom }
-                )
+                .position(center)
 
                 VStack {
                     Spacer()
                     HStack {
                         Spacer()
                         VStack(spacing: 1) {
-                            mapControl("plus") { zoom = min(5, zoom + 0.35); savedZoom = zoom }
-                            Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.horizontal, 7)
-                            mapControl("minus") { zoom = max(1, zoom - 0.35); savedZoom = zoom }
+                            mapControl("plus") {
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    zoom = min(5, zoom + 0.35)
+                                    savedZoom = zoom
+                                }
+                            }
+                            Rectangle()
+                                .fill(.white.opacity(0.12))
+                                .frame(height: 0.5)
+                                .padding(.horizontal, 7)
+                            mapControl("minus") {
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    zoom = max(1, zoom - 0.35)
+                                    savedZoom = zoom
+                                    if zoom == 1 {
+                                        offset = .zero
+                                        savedOffset = .zero
+                                    }
+                                }
+                            }
                         }
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                         .padding(12)
                     }
                 }
             }
+            .contentShape(Rectangle())
             .clipped()
+            .gesture(
+                SpatialTapGesture()
+                    .onEnded { value in
+                        let unscaled = CGPoint(
+                            x: (value.location.x - center.x - offset.width) / zoom + center.x,
+                            y: (value.location.y - center.y - offset.height) / zoom + center.y
+                        )
+                        let mapLocation = CGPoint(
+                            x: unscaled.x - mapOrigin.x,
+                            y: unscaled.y - mapOrigin.y
+                        )
+                        guard mapLocation.x >= 0, mapLocation.y >= 0,
+                              mapLocation.x <= side, mapLocation.y <= side else { return }
+
+                        let nearest = filteredLandmarks.min { a, b in
+                            distance(a.mapPoint, mapLocation, side: side) <
+                            distance(b.mapPoint, mapLocation, side: side)
+                        }
+                        if let nearest, distance(nearest.mapPoint, mapLocation, side: side) < 30 {
+                            selectedLandmark = nearest
+                        }
+                    }
+            )
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        offset = CGSize(
+                            width: savedOffset.width + value.translation.width,
+                            height: savedOffset.height + value.translation.height
+                        )
+                    }
+                    .onEnded { _ in
+                        savedOffset = offset
+                    }
+            )
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        zoom = min(5, max(1, savedZoom * value.magnification))
+                    }
+                    .onEnded { _ in
+                        savedZoom = zoom
+                        if zoom == 1 {
+                            offset = .zero
+                            savedOffset = .zero
+                        }
+                    }
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
