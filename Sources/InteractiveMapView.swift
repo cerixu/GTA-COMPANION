@@ -85,6 +85,10 @@ struct InteractiveMapView: View {
         Set(bookmarks.map(\.landmarkID))
     }
 
+    private var visitedLandmarkIDs: Set<String> {
+        Set(bookmarks.filter(\.isVisited).map(\.landmarkID))
+    }
+
     private var filteredLandmarks: [LeonidaLandmark] {
         landmarks.filter { landmark in
             let matchesCategory: Bool
@@ -300,7 +304,7 @@ struct InteractiveMapView: View {
                             let color: Color
                             if selectedLandmark?.id == landmark.id {
                                 color = LeonidaMapStyle.accent
-                            } else if let saved = bookmarks.first(where: { $0.landmarkID == landmark.id }), saved.isVisited {
+                            } else if visitedLandmarkIDs.contains(landmark.id) {
                                 color = Color(red: 0.35, green: 0.88, blue: 0.55)
                             } else if savedLandmarkIDs.contains(landmark.id) {
                                 color = LeonidaMapStyle.accent
@@ -405,6 +409,8 @@ struct InteractiveMapView: View {
                                 withAnimation(.easeOut(duration: 0.18)) {
                                     zoom = min(5, zoom + 0.35)
                                     savedZoom = zoom
+                                    offset = clampedOffset(offset, side: side, viewport: viewport, zoom: zoom)
+                                    savedOffset = offset
                                 }
                             }
                             Rectangle()
@@ -415,10 +421,8 @@ struct InteractiveMapView: View {
                                 withAnimation(.easeOut(duration: 0.18)) {
                                     zoom = max(1, zoom - 0.35)
                                     savedZoom = zoom
-                                    if zoom == 1 {
-                                        offset = .zero
-                                        savedOffset = .zero
-                                    }
+                                    offset = clampedOffset(offset, side: side, viewport: viewport, zoom: zoom)
+                                    savedOffset = offset
                                 }
                             }
                         }
@@ -552,6 +556,10 @@ struct InteractiveMapView: View {
     }
 
     private func focusLandmark(_ landmark: LeonidaLandmark, center: CGPoint, mapOrigin: CGPoint, side: CGFloat) {
+        if zoom < 2 {
+            zoom = 2
+            savedZoom = 2
+        }
         let point = CGPoint(
             x: mapOrigin.x + landmark.mapPoint.x * side,
             y: mapOrigin.y + landmark.mapPoint.y * side
