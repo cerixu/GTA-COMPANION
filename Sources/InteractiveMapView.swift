@@ -405,6 +405,7 @@ struct InteractiveMapView: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                         .padding(12)
                     }
+                    .padding(.bottom, 86)
                 }
             }
             .contentShape(Rectangle())
