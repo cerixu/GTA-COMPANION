@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 /// Displays the full interactive Leonida map inside GTA Companion.
