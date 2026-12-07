@@ -615,4 +615,71 @@ struct InteractiveMapView: View {
         .background(LeonidaMapStyle.background)
     }
 
+
+    private func cacheURL(named name: String) -> URL {
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("GTACompanionMapCache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appendingPathComponent(name)
+    }
+
+    @MainActor
+    private func loadLandmarks() async {
+        isLoading = true
+        loadError = nil
+        let dataCacheURL = cacheURL(named: "leonida-landmarks-v1.json")
+        let data: Data
+        do {
+            var request = URLRequest(url: LeonidaMapStyle.dataURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (downloadedData, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw URLError(.badServerResponse)
+            }
+            data = downloadedData
+            try data.write(to: dataCacheURL, options: .atomic)
+            isUsingCachedLandmarks = false
+        } catch {
+            guard let cachedData = try? Data(contentsOf: dataCacheURL) else {
+                loadError = error.localizedDescription
+                isLoading = false
+                return
+            }
+            data = cachedData
+            isUsingCachedLandmarks = true
+        }
+
+        do {
+            let object = try JSONSerialization.jsonObject(with: data)
+            guard let dictionary = object as? [String: [Any]] else {
+                throw URLError(.cannotParseResponse)
+            }
+            let parsed = dictionary.compactMap { key, values -> LeonidaLandmark? in
+                guard values.count > 6,
+                      let name = values[0] as? String,
+                      let coords = values[1] as? [NSNumber],
+                      coords.count >= 2 else { return nil }
+                let x = coords[0].doubleValue
+                let y = coords[1].doubleValue
+                guard x.isFinite, y.isFinite,
+                      (-16_384...16_384).contains(x),
+                      (-16_384...16_384).contains(y) else { return nil }
+                return LeonidaLandmark(
+                    id: key,
+                    name: name.components(separatedBy: ",").first ?? name,
+                    x: x,
+                    y: y,
+                    tags: values[6] as? [String] ?? [],
+                    realWorldAddress: values[3] as? String ?? ""
+                )
+            }
+            .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+            guard !parsed.isEmpty else { throw URLError(.cannotParseResponse) }
+            landmarks = parsed
+        } catch {
+            loadError = error.localizedDescription
+        }
+        isLoading = false
+    }
+
 }
