@@ -59,14 +59,18 @@ struct GTAFitsView: View {
             }
         }
         .sheet(item: $selectedOutfit) { outfit in
-            FitDetailView(outfit: outfit)
+            FitDetailView(outfit: outfit) {
+                modelContext.delete(outfit)
+                try? modelContext.save()
+                selectedOutfit = nil
+            }
         }
     }
 
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("STYLE / COMMUNITY").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.7).foregroundStyle(FitsPalette.accent)
+                Text("PRIVATE STYLE LIBRARY").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.7).foregroundStyle(FitsPalette.accent)
                 Text("GTA FITS").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(.white)
             }
             Spacer()
@@ -82,21 +86,21 @@ struct GTAFitsView: View {
             VStack(alignment: .leading, spacing: 15) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("TWÓJ STYL. TWOJA LEONIDA.").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.2).foregroundStyle(FitsPalette.accent)
-                    Text("Zbuduj zestaw.\nPokaż go światu.").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    Text("Projektuj outfity Jasona i Lucii, zapisuj pomysły i przygotuj je do publikacji w społeczności.")
+                    Text("Zbuduj zestaw.\nZachowaj swój styl.").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("Projektuj outfity Jasona i Lucii. Wszystkie zestawy i zdjęcia pozostają na Twoim iPhonie.")
                         .font(.system(size: 12)).foregroundStyle(FitsPalette.muted)
                 }
                 .padding(19).frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [Color(red: 0.08, green: 0.28, blue: 0.34), Color(red: 0.16, green: 0.08, blue: 0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
                 HStack {
-                    Text("SPOŁECZNOŚĆ").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.2)
+                    Text("TWOJA PRYWATNA KOLEKCJA").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.2)
                     Spacer()
-                    Text("SERWER NIEPODŁĄCZONY").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(.orange)
+                    Text("OFFLINE").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(FitsPalette.accent)
                 }.foregroundStyle(.white.opacity(0.8))
                 VStack(alignment: .leading, spacing: 7) {
-                    Image(systemName: "person.3").font(.system(size: 22)).foregroundStyle(FitsPalette.accent)
-                    Text("Feed społeczności czeka na backend").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    Text("Twoje projekty zapisują się lokalnie. Logowanie, publikowanie, polubienia, komentarze i zdjęcia uruchomimy po skonfigurowaniu Supabase — nie udajemy, że serwer już działa.")
+                    Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(FitsPalette.accent)
+                    Text("Twoja szafa. Twoje projekty.").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    Text("Nie ma kont, serwera ani publikowania. Twoje stylizacje i zdjęcia są zapisywane lokalnie i dostępne bez internetu.")
                         .font(.system(size: 11)).foregroundStyle(FitsPalette.muted)
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(FitsPalette.panel, in: RoundedRectangle(cornerRadius: 17))
                 HStack {
@@ -136,7 +140,7 @@ struct GTAFitsView: View {
         VStack(spacing: 14) {
             Image(systemName: "person.crop.circle").font(.system(size: 46, weight: .ultraLight)).foregroundStyle(FitsPalette.accent)
             Text("Twój profil GTA Fits").font(.system(size: 19, weight: .bold)).foregroundStyle(.white)
-            Text("Profil publiczny, obserwujący i statystyki pojawią się po uruchomieniu logowania społecznościowego.")
+            Text("Prywatne podsumowanie Twojej kolekcji zapisanej na tym iPhonie.")
                 .font(.system(size: 12)).foregroundStyle(FitsPalette.muted).multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 metric("\(outfits.count)", "PROJEKTY")
@@ -257,24 +261,53 @@ private struct FitCreatorView: View {
 }
 
 private struct FitDetailView: View {
-    let outfit: FitOutfit
+    @Bindable var outfit: FitOutfit
     @Environment(\.dismiss) private var dismiss
+    let onDelete: () -> Void
+    @State private var confirmingDelete = false
+
     var body: some View {
         NavigationStack {
-            List {
-                Section("Stylizacja") {
-                    LabeledContent("Postać", value: outfit.character)
-                    LabeledContent("Styl", value: outfit.style)
-                    LabeledContent("Góra", value: outfit.top)
-                    LabeledContent("Dół", value: outfit.bottom)
-                    LabeledContent("Buty", value: outfit.shoes)
-                    LabeledContent("Dodatek", value: outfit.accessory)
-                    LabeledContent("Fryzura", value: outfit.hairstyle)
+            Form {
+                Section("Podstawy") {
+                    TextField("Nazwa stylizacji", text: $outfit.name)
+                    Picker("Postać", selection: $outfit.character) {
+                        Text("Jason").tag("Jason")
+                        Text("Lucia").tag("Lucia")
+                    }
+                    TextField("Styl", text: $outfit.style)
                 }
-                if !outfit.notes.isEmpty { Section("Notatki") { Text(outfit.notes) } }
-                Section { Text("Publikowanie, reakcje i komentarze zostaną aktywowane po podłączeniu backendu społeczności.") }
-            }.navigationTitle(outfit.name).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Gotowe") { dismiss() } } }
+                Section("Elementy outfitu") {
+                    TextField("Góra", text: $outfit.top)
+                    TextField("Dół", text: $outfit.bottom)
+                    TextField("Buty", text: $outfit.shoes)
+                    TextField("Dodatek", text: $outfit.accessory)
+                    TextField("Fryzura", text: $outfit.hairstyle)
+                }
+                Section("Notatki") {
+                    TextField("Notatki do zestawu…", text: $outfit.notes, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+                Section {
+                    Label("Dane zapisane na tym iPhonie — działają offline.", systemImage: "iphone")
+                }
+                Section {
+                    Button("Usuń stylizację", role: .destructive) {
+                        confirmingDelete = true
+                    }
+                }
+            }
+            .navigationTitle("Edytuj stylizację")
+            .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("Usunąć tę stylizację?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Usuń", role: .destructive) { onDelete() }
+                Button("Anuluj", role: .cancel) {}
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Gotowe") { dismiss() }
+                }
+            }
         }
     }
 }
