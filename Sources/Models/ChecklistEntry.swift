@@ -10,6 +10,7 @@ final class ChecklistEntry {
     var isVerified: Bool
     var chapter: Int?
     var notes: String
+    var createdAt: Date
 
     init(
         id: String = UUID().uuidString,
@@ -18,7 +19,8 @@ final class ChecklistEntry {
         isCompleted: Bool = false,
         isVerified: Bool = false,
         chapter: Int? = nil,
-        notes: String = ""
+        notes: String = "",
+        createdAt: Date = .now
     ) {
         self.id = id
         self.title = title
@@ -27,5 +29,6 @@ final class ChecklistEntry {
         self.isVerified = isVerified
         self.chapter = chapter
         self.notes = notes
+        self.createdAt = createdAt
     }
 }
