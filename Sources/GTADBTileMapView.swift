@@ -50,10 +50,10 @@ struct GTADBTileMapView: View {
         let maxY = max(0, min(mapSide, max(top, bottom)))
         guard maxX > minX, maxY > minY else { return [] }
 
-        let minTileX = max(ranges[z].x0, Int(floor((minX / mapSide * 1024) / tileSize)))
-        let maxTileX = min(ranges[z].x1, Int(floor((maxX / mapSide * 1024) / tileSize)))
-        let minTileY = max(ranges[z].y0, Int(floor((minY / mapSide * 1024) / tileSize)))
-        let maxTileY = min(ranges[z].y1, Int(floor((maxY / mapSide * 1024) / tileSize)))
+        let minTileX = max(ranges[z].x0, Int(floor(Double((minX / mapSide * 1024) / tileSize))))
+        let maxTileX = min(ranges[z].x1, Int(floor(Double((maxX / mapSide * 1024) / tileSize))))
+        let minTileY = max(ranges[z].y0, Int(floor(Double((minY / mapSide * 1024) / tileSize))))
+        let maxTileY = min(ranges[z].y1, Int(floor(Double((maxY / mapSide * 1024) / tileSize))))
 
         guard minTileX <= maxTileX, minTileY <= maxTileY else { return [] }
 
