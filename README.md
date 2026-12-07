@@ -27,3 +27,12 @@ An unsigned IPA is not directly installable on an iPhone. A valid signing certif
 ## Privacy
 
 This repository is public. Do not commit certificates, provisioning profiles, access tokens, passwords, or personal data.
+
+## GTA Fits
+
+- Native SwiftUI module with a local outfit creator and persistent wardrobe (SwiftData)
+- Outfit fields for character, style, top, bottom, shoes, accessories, hairstyle, and notes
+- Local drafts remain available offline
+- Supabase community schema is provided in `Backend/supabase-gta-fits.sql`
+- The community feed is intentionally marked as not connected until a Supabase project, URL, public anon key, authentication flow, and image storage integration are configured
+- Concept labels in the creator are not claims about confirmed in-game clothing items
