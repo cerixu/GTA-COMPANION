@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import PhotosUI
+import PhotosUI
 
 private enum FitsPalette {
     static let panel = Color(red: 0.075, green: 0.085, blue: 0.12)
@@ -225,6 +226,14 @@ private struct FitCreatorView: View {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 190).clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
+                Section("Zdjęcie stylizacji") {
+                    PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                        Label(photoData == nil ? "Wybierz zdjęcie z galerii" : "Zmień zdjęcie", systemImage: "photo")
+                    }
+                    if let data = photoData, let image = UIImage(data: data) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 190).clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                }
                 Section("Notatki") {
                     TextField("Kolory, inspiracja, lokalizacja sklepu…", text: $notes, axis: .vertical).lineLimit(3...5)
                 }
@@ -232,6 +241,9 @@ private struct FitCreatorView: View {
                     Label("To kreator koncepcji — nazwy elementów nie oznaczają jeszcze potwierdzonych przedmiotów dostępnych w grze.", systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+            }
+            .onChange(of: selectedPhoto) { _, item in
+                Task { photoData = try? await item?.loadTransferable(type: Data.self) }
             }
             .onChange(of: selectedPhoto) { _, item in
                 Task { photoData = try? await item?.loadTransferable(type: Data.self) }
