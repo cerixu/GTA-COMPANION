@@ -421,8 +421,6 @@ private struct FitDetailView: View {
                 }
             }
         }
-    }
-
         .onChange(of: selectedPhoto) { _, item in
             Task {
                 guard let data = try? await item?.loadTransferable(type: Data.self),
@@ -436,4 +434,6 @@ private struct FitDetailView: View {
                 }
                 outfit.imageData = resized.jpegData(compressionQuality: 0.78)
             }
-        }}
+        }
+    }
+}
