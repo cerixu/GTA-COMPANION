@@ -546,7 +546,8 @@ struct InteractiveMapView: View {
     }
 
     private func landmarkDetails(_ landmark: LeonidaLandmark) -> some View {
-        VStack(alignment: .leading, spacing: 13) {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 13) {
             Text("PUNKT NA MAPIE")
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .tracking(1.3)
@@ -602,9 +603,10 @@ struct InteractiveMapView: View {
             Text("Pozycja pochodzi ze społecznościowej bazy GTADB. To nie jest oficjalna mapa Rockstar.")
                 .font(.system(size: 10))
                 .foregroundStyle(LeonidaMapStyle.muted)
+            }
+            .padding(22)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(LeonidaMapStyle.background)
     }
 
