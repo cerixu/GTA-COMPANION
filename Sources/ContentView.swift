@@ -65,10 +65,10 @@ struct ContentView: View {
                 Group {
                     switch selectedTab {
                     case .overview: overview
-                    case .map: placeholder(title: "Mapa Leonidy", subtitle: "Mapa z filtrami i pinezkami trafi tutaj po zweryfikowaniu lokacji. Nie pokazujemy fikcyjnych współrzędnych.", symbol: "map")
+                    case .map: FieldLibraryView(kind: .location)
                     case .checklist: checklist
-                    case .guides: placeholder(title: "Poradniki", subtitle: "Instrukcje będą zawierały wymagania, ostrzeżenia o spoilerach i źródła.", symbol: "book.closed")
-                    case .collections: placeholder(title: "Kolekcje", subtitle: "Zweryfikowane przedmioty do zdobycia.", symbol: "shippingbox")
+                    case .guides: FieldLibraryView(kind: .guide)
+                    case .collections: FieldLibraryView(kind: .collection)
                     case .fits: GTAFitsView()
                     case .progress: progressView
                     }
