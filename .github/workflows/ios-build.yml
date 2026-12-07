@@ -3,7 +3,8 @@ name: iOS Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - "Sources/**"
       - "project.yml"
@@ -39,14 +40,14 @@ jobs:
       - name: Build for iPhone
         run: |
           xcodebuild \
-  -project GTACompanion.xcodeproj \
-  -scheme GTACompanion \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination 'generic/platform=iOS' \
-  -derivedDataPath build/DerivedData \
-  CODE_SIGNING_ALLOWED=NO \
-  build
+            -project GTACompanion.xcodeproj \
+            -scheme GTACompanion \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
       - name: Package unsigned IPA
         run: |
