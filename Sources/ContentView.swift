@@ -36,6 +36,7 @@ struct ContentView: View {
     @Query(sort: \ChecklistEntry.createdAt, order: .reverse) private var entries: [ChecklistEntry]
     @State private var selectedTab: CompanionTab = .overview
     @State private var showingEditor = false
+    @State private var selectedEntry: ChecklistEntry?
     @State private var searchText = ""
     @State private var selectedFilter = "Wszystkie"
 
@@ -81,6 +82,16 @@ struct ContentView: View {
         .sheet(isPresented: $showingEditor) {
             ChecklistEditorView { title, category, notes in
                 modelContext.insert(ChecklistEntry(title: title, category: category, notes: notes))
+                try? modelContext.save()
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $selectedEntry) { entry in
+            ChecklistEditorView(entry: entry) { title, category, notes in
+                entry.title = title
+                entry.category = category
+                entry.notes = notes
                 try? modelContext.save()
             }
             .presentationDetents([.medium, .large])
@@ -216,18 +227,25 @@ struct ContentView: View {
                                     .foregroundStyle(entry.isCompleted ? CompanionStyle.accent : .white.opacity(0.35))
                             }
                             .buttonStyle(.plain)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.title)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(entry.isCompleted ? .white.opacity(0.5) : .white)
-                                    .strikethrough(entry.isCompleted)
-                                HStack(spacing: 6) {
-                                    Text(entry.category.uppercased())
-                                    if !entry.isVerified { Text("WŁASNY WPIS") }
+                            Button {
+                                selectedEntry = entry
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.title)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(entry.isCompleted ? .white.opacity(0.5) : .white)
+                                        .strikethrough(entry.isCompleted)
+                                    HStack(spacing: 6) {
+                                        Text(entry.category.uppercased())
+                                        if !entry.isVerified { Text("WŁASNY WPIS") }
+                                    }
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .tracking(0.7).foregroundStyle(CompanionStyle.muted)
                                 }
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .tracking(0.7).foregroundStyle(CompanionStyle.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                             Spacer()
                         }
                         .listRowBackground(CompanionStyle.panel)
@@ -366,6 +384,7 @@ struct ContentView: View {
 
 private struct ChecklistEditorView: View {
     @Environment(\.dismiss) private var dismiss
+    var entry: ChecklistEntry? = nil
     @State private var title = ""
     @State private var category = "Ogólne"
     @State private var notes = ""
@@ -375,19 +394,19 @@ private struct ChecklistEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nowy wpis") {
+                Section(entry == nil ? "Nowy wpis" : "Edytuj wpis") {
                     TextField("Nazwa zadania", text: $title)
                     Picker("Kategoria", selection: $category) {
                         ForEach(categories, id: \.self) { Text($0) }
                     }
-                    TextField("Notatki (opcjonalnie)", text: $notes, axis: .vertical).lineLimit(2...4)
+                    TextField("Notatki (opcjonalnie)", text: $notes, axis: .vertical).lineLimit(2...5)
                 }
                 Section {
-                    Text("To prywatny wpis użytkownika — nie jest częścią zweryfikowanej bazy gry.")
+                    Text("To prywatny wpis użytkownika — zapisany lokalnie na urządzeniu.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Dodaj do checklisty")
+            .navigationTitle(entry == nil ? "Dodaj do checklisty" : "Edytuj checklistę")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -400,6 +419,12 @@ private struct ChecklistEditorView: View {
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+            }
+            .onAppear {
+                guard let entry else { return }
+                title = entry.title
+                category = entry.category
+                notes = entry.notes
             }
         }
     }
