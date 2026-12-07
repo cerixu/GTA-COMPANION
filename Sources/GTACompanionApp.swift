@@ -8,6 +8,6 @@ struct GTACompanionApp: App {
             ContentView()
                 .preferredColorScheme(.dark)
         }
-        .modelContainer(for: ChecklistEntry.self)
+        .modelContainer(for: [ChecklistEntry.self, FitOutfit.self])
     }
 }
