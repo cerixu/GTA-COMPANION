@@ -3,41 +3,15 @@ import UIKit
 import WebKit
 
 /// Loads the GTA Fits community catalogue inside the native GTA Companion UI.
+/// The parent GTAFitsView owns the section header, so this view only renders the website.
 struct OnlineFitsView: View {
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("GTA FITS")
-                        .font(.system(size: 19, weight: .black, design: .rounded))
-                        .tracking(1)
-                        .foregroundStyle(.white)
-                    Text("COMMUNITY OUTFITS")
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .tracking(1.7)
-                        .foregroundStyle(Color(red: 0.30, green: 0.88, blue: 0.92))
-                }
-                Spacer()
-                Link(destination: URL(string: "https://gtafits.com")!) {
-                    Image(systemName: "safari")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.30, green: 0.88, blue: 0.92))
-                        .frame(width: 38, height: 38)
-                        .background(Color.white.opacity(0.07), in: Circle())
-                }
-                .accessibilityLabel("Otwórz GTA Fits w Safari")
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
+        EmbeddedWebsiteView(address: "https://gtafits.com")
             .background(Color(red: 0.035, green: 0.045, blue: 0.075))
-
-            EmbeddedWebsiteView(address: "https://gtafits.com")
-        }
-        .background(Color(red: 0.035, green: 0.045, blue: 0.075))
     }
 }
 
-/// A small WKWebView container with visible loading, retry, and failure states.
+/// A WKWebView container with visible loading, retry, and failure states.
 private struct EmbeddedWebsiteView: View {
     let address: String
     @State private var isLoading = true
@@ -49,7 +23,7 @@ private struct EmbeddedWebsiteView: View {
             WebsiteWebView(address: address, reloadID: reloadID,
                            isLoading: $isLoading, loadError: $loadError)
             if isLoading && !loadError {
-                ProgressView("Ładowanie strony…")
+                ProgressView("Ładowanie katalogu…")
                     .tint(Color(red: 0.30, green: 0.88, blue: 0.92))
                     .foregroundStyle(.white.opacity(0.75))
                     .padding(18)
@@ -153,8 +127,7 @@ private struct WebsiteWebView: UIViewRepresentable {
         }
 
         private func showFailure(_ error: Error) {
-            let code = (error as NSError).code
-            if code == NSURLErrorCancelled { return }
+            if (error as NSError).code == NSURLErrorCancelled { return }
             parent.isLoading = false
             parent.loadError = true
         }
