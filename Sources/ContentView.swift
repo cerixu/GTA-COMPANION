@@ -100,91 +100,108 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("LEONIDA  /  FIELD GUIDE")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .tracking(2.1)
-                    .foregroundStyle(CompanionStyle.accent)
-                Text("GTA COMPANION")
-                    .font(.system(size: 22, weight: .black, design: .rounded))
-                    .tracking(-0.7)
-                    .foregroundStyle(.white)
-            }
+        HStack {
+            Text("GTA VI")
+                .font(.system(size: 25, weight: .black, design: .rounded))
+                .tracking(1.2)
+                .foregroundStyle(.white)
             Spacer()
-            Button {
-                if selectedTab == .checklist { showingEditor = true }
-                else { selectedTab = .checklist; showingEditor = true }
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(CompanionStyle.accent)
-                    .frame(width: 40, height: 40)
-                    .background(CompanionStyle.accent.opacity(0.10), in: Circle())
-                    .overlay(Circle().stroke(CompanionStyle.accent.opacity(0.2), lineWidth: 1))
-            }
-            .accessibilityLabel("Dodaj własny wpis")
+            Text("COMPANION")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .tracking(2.4)
+                .foregroundStyle(CompanionStyle.accent)
         }
         .padding(.horizontal, 21)
-        .padding(.top, 10)
-        .padding(.bottom, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
     }
 
     private var overview: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 19) {
-                ZStack(alignment: .bottomLeading) {
-                    LinearGradient(
-                        colors: [Color(red: 0.08, green: 0.29, blue: 0.35), Color(red: 0.10, green: 0.12, blue: 0.25), Color(red: 0.25, green: 0.08, blue: 0.22)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                    Circle().fill(CompanionStyle.accent.opacity(0.12)).frame(width: 230, height: 230).blur(radius: 3).offset(x: 190, y: -60)
-                    VStack(alignment: .leading, spacing: 11) {
-                        HStack(spacing: 7) {
-                            Circle().fill(CompanionStyle.accent).frame(width: 6, height: 6)
-                            Text("TWÓJ PRZEWODNIK PO LEONIDZIE")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.3).foregroundStyle(CompanionStyle.accent)
+            VStack(spacing: 12) {
+                Button { selectedTab = .map } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        AsyncImage(url: URL(string: "https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=3840")) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                LinearGradient(colors: [Color(red: 0.06, green: 0.30, blue: 0.36), Color(red: 0.20, green: 0.10, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            }
                         }
-                        Text("Nie przegap\nżadnego szczegółu.")
-                            .font(.system(size: 29, weight: .bold, design: .rounded)).tracking(-0.8).foregroundStyle(.white)
-                        Text("Postępy, znajdźki i rzeczy, które łatwo przeoczyć.")
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.72))
+                        .frame(height: 190)
+                        .clipped()
+                        LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .center, endPoint: .bottom)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("LEONIDA")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .tracking(2.2)
+                                    .foregroundStyle(CompanionStyle.accent)
+                                Text("MAPA")
+                                    .font(.system(size: 25, weight: .black, design: .rounded))
+                                    .foregroundStyle(.white)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                                .background(.white.opacity(0.16), in: Circle())
+                        }
+                        .padding(17)
                     }
-                    .padding(22)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.08), lineWidth: 1))
                 }
-                .frame(height: 190)
-                .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
+                .buttonStyle(.plain)
 
-                HStack(spacing: 9) {
-                    statCard(value: "\(completedCount)", label: "UKOŃCZONE", symbol: "checkmark.circle")
-                    statCard(value: "\(entries.count)", label: "WPISY", symbol: "square.stack.3d.up")
-                    statCard(value: entries.isEmpty ? "—" : "\(Int(completion * 100))%", label: "POSTĘP", symbol: "chart.bar")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    menuTile("CHECKLISTA", symbol: "checklist", tint: Color(red: 0.08, green: 0.35, blue: 0.39), tab: .checklist)
+                    menuTile("PORADNIKI", symbol: "book.closed.fill", tint: Color(red: 0.34, green: 0.18, blue: 0.29), tab: .guides)
+                    menuTile("KOLEKCJE", symbol: "shippingbox.fill", tint: Color(red: 0.30, green: 0.25, blue: 0.13), tab: .collections)
+                    menuTile("GTA FITS", symbol: "tshirt.fill", tint: Color(red: 0.13, green: 0.25, blue: 0.38), tab: .fits)
+                    menuTile("POSTĘP", symbol: "chart.bar.fill", tint: Color(red: 0.25, green: 0.18, blue: 0.37), tab: .progress)
+                    menuTile("DODAJ WPIS", symbol: "plus", tint: Color(red: 0.12, green: 0.31, blue: 0.29), tab: .checklist, action: { showingEditor = true })
                 }
-
-                VStack(alignment: .leading, spacing: 11) {
-                    sectionHeading("POSTĘP GRY", trailing: entries.isEmpty ? "BRAK DANYCH" : "\(completedCount) / \(entries.count)")
-                    progressTrack
-                    Text(entries.isEmpty ? "Dodaj własne pozycje albo poczekaj na zweryfikowaną bazę gry." : "Postęp liczony na podstawie wpisów w Twojej checkliście.")
-                        .font(.system(size: 11)).foregroundStyle(CompanionStyle.muted)
-                }
-                .padding(16)
-                .background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 19))
-
-                VStack(alignment: .leading, spacing: 11) {
-                    sectionHeading("MODUŁY", trailing: "SZYBKI DOSTĘP")
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
-                        quickTile("Mapa", subtitle: "Lokacje Leonidy", symbol: "map", tab: .map)
-                        quickTile("Checklist", subtitle: "Własne postępy", symbol: "checklist", tab: .checklist)
-                        quickTile("Poradniki", subtitle: "Krok po kroku", symbol: "book.closed", tab: .guides)
-                        quickTile("Kolekcje", subtitle: "Rzeczy do zdobycia", symbol: "shippingbox", tab: .collections)
-                        quickTile("GTA Fits", subtitle: "Stylizacje i kreator", symbol: "tshirt", tab: .fits)
-                    }
-                }
-                sourceNotice
             }
             .padding(.horizontal, 19)
-            .padding(.bottom, 22)
+            .padding(.bottom, 20)
         }
+    }
+
+    private func menuTile(_ title: String, symbol: String, tint: Color, tab: CompanionTab, action: (() -> Void)? = nil) -> some View {
+        Button {
+            if let action { action() } else { selectedTab = tab }
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .fill(LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.30), CompanionStyle.panel], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle()
+                    .fill(.white.opacity(0.07))
+                    .frame(width: 100, height: 100)
+                    .offset(x: 55, y: -30)
+                Image(systemName: symbol)
+                    .font(.system(size: 27, weight: .light))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(15)
+                HStack {
+                    Text(title)
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .tracking(1.1)
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                .padding(14)
+            }
+            .frame(height: 112)
+            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 19).stroke(.white.opacity(0.07), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private var checklist: some View {
