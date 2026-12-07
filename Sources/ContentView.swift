@@ -69,7 +69,7 @@ struct ContentView: View {
                     case .map: InteractiveMapView()
                     case .checklist: checklist
                     case .guides: FieldLibraryView(kind: .guide)
-                    case .collections: FieldLibraryView(kind: .collection)
+                    case .collections: CollectionHubView()
                     case .fits: GTAFitsView()
                     case .progress: progressView
                     }
