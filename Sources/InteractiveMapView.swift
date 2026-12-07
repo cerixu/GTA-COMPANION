@@ -147,7 +147,7 @@ struct InteractiveMapView: View {
         .task { await loadLandmarks() }
         .sheet(item: $selectedLandmark) { landmark in
             landmarkDetails(landmark)
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
     }
@@ -431,7 +431,7 @@ struct InteractiveMapView: View {
                             distance(a.mapPoint, mapLocation, side: side) <
                             distance(b.mapPoint, mapLocation, side: side)
                         }
-                        if let nearest, distance(nearest.mapPoint, mapLocation, side: side) < 30 {
+                        if let nearest, distance(nearest.mapPoint, mapLocation, side: side) < max(5, 22 / zoom) {
                             selectedLandmark = nearest
                         }
                     }
@@ -445,6 +445,7 @@ struct InteractiveMapView: View {
                         )
                     }
                     .onEnded { _ in
+                        offset = clampedOffset(offset, side: side, viewport: viewport, zoom: zoom)
                         savedOffset = offset
                     }
             )
@@ -460,10 +461,8 @@ struct InteractiveMapView: View {
                     }
                     .onEnded { _ in
                         savedZoom = zoom
-                        if zoom == 1 {
-                            offset = .zero
-                            savedOffset = .zero
-                        }
+                        offset = clampedOffset(offset, side: side, viewport: viewport, zoom: zoom)
+                        savedOffset = offset
                     }
             )
         }
@@ -522,16 +521,26 @@ struct InteractiveMapView: View {
         hypot(point.x * side - location.x, point.y * side - location.y)
     }
 
+    private func clampedOffset(_ proposed: CGSize, side: CGFloat, viewport: CGSize, zoom: CGFloat) -> CGSize {
+        let horizontalLimit = max(0, (side * zoom - viewport.width) / 2)
+        let verticalLimit = max(0, (side * zoom - viewport.height) / 2)
+        return CGSize(
+            width: min(horizontalLimit, max(-horizontalLimit, proposed.width)),
+            height: min(verticalLimit, max(-verticalLimit, proposed.height))
+        )
+    }
+
     private func focusLandmark(_ landmark: LeonidaLandmark, center: CGPoint, mapOrigin: CGPoint, side: CGFloat) {
         let point = CGPoint(
             x: mapOrigin.x + landmark.mapPoint.x * side,
             y: mapOrigin.y + landmark.mapPoint.y * side
         )
+        let proposed = CGSize(
+            width: -(point.x - center.x) * zoom,
+            height: -(point.y - center.y) * zoom
+        )
         withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-            offset = CGSize(
-                width: -(point.x - center.x) * zoom,
-                height: -(point.y - center.y) * zoom
-            )
+            offset = clampedOffset(proposed, side: side, viewport: CGSize(width: center.x * 2, height: center.y * 2), zoom: zoom)
             savedOffset = offset
         }
     }
