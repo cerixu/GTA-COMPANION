@@ -19,7 +19,6 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-    dependencies:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cerixu.gtacompanion
