@@ -81,6 +81,7 @@ struct ContentView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
         }
         .tint(CompanionStyle.accent)
+        .task { seedVerifiedChecklistIfNeeded() }
         .sheet(isPresented: $showingEditor) {
             ChecklistEditorView { title, category, notes in
                 modelContext.insert(ChecklistEntry(title: title, category: category, notes: notes))
@@ -101,6 +102,51 @@ struct ContentView: View {
         }
     }
 
+    @MainActor
+    private func seedVerifiedChecklistIfNeeded() {
+        let knownIDs = Set(entries.map(\.id))
+        let verifiedItems: [(String, String, String, String)] = [
+            ("gta6-100-01", "Ukończ główną fabułę", "Fabuła", "Przejdź wszystkie rozdziały i ukończ finał."),
+            ("gta6-100-02", "100 zadań opcjonalnych", "Zadania", "Wymagane: 100 zadań opcjonalnych."),
+            ("gta6-100-03", "Gang Operations 39/39", "Napady", "Wymagane: 39 z 39."),
+            ("gta6-100-04", "Bank Jobs 22/22", "Napady", "Wymagane: 22 z 22."),
+            ("gta6-100-05", "Payday Loan Jobs 7/7", "Napady", "Wymagane: 7 z 7."),
+            ("gta6-100-06", "Smash 'N' Grabs 34/35", "Napady", "Wymagane: 34 z 35."),
+            ("gta6-100-07", "Stick Ups 50/91", "Napady", "Wymagane: 50 z 91."),
+            ("gta6-100-08", "Narcotics Fenced $100,000", "Przemyt", "Wymagane: łączna wartość $100,000."),
+            ("gta6-100-09", "Jewelry Fenced $100,000", "Przemyt", "Wymagane: łączna wartość $100,000."),
+            ("gta6-100-10", "Marked Bills Fenced $250,000", "Przemyt", "Wymagane: łączna wartość $250,000."),
+            ("gta6-100-11", "Vaults Hit 8/8", "Napady", "Wymagane: 8 z 8."),
+            ("gta6-100-12", "Vehicles Fenced $200,000", "Przemyt", "Wymagane: łączna wartość $200,000."),
+            ("gta6-100-13", "Kenton Sets 5/7", "Kolekcje", "Wymagane: 5 z 7. Wszystkie 7 przydaje się do odkryć podwodnych."),
+            ("gta6-100-14", "Collectible Card Sets 15/18", "Kolekcje", "Wymagane: 15 pełnych zestawów."),
+            ("gta6-100-15", "WAiNK Locations 100", "Odkrywanie", "Wymagane: 100 skanów lokalizacji."),
+            ("gta6-100-16", "Underwater Discoveries 33/33", "Kolekcje", "Wymagane: wszystkie 33 odkrycia."),
+            ("gta6-100-17", "Magazines, Books & Comics 30/34", "Kolekcje", "Wymagane: 30 z 34 unikalnych pozycji."),
+            ("gta6-100-18", "Meditation Spots 15/18", "Aktywności", "Wymagane: 15 z 18 zaliczeń."),
+            ("gta6-100-19", "Cocaine Flamingos 100/125", "Kolekcje", "Wymagane: 100 z 125 flamingów."),
+            ("gta6-100-20", "Unique Playlists 2/2", "Aktywności", "Wymagane: obie playlisty."),
+            ("gta6-100-21", "Discovered Styles 70/79", "Kolekcje", "Wymagane: 70 z 79 stylów."),
+            ("gta6-100-22", "Unique Races 30/40", "Aktywności", "Wymagane: 30 wygranych z 40."),
+            ("gta6-100-23", "Race Challenge Golds 10/13", "Aktywności", "Wymagane: 10 złotych medali z 13."),
+            ("gta6-100-24", "Shooting Range Golds 42/42", "Aktywności", "Wymagane: wszystkie 42 złote medale."),
+            ("gta6-100-25", "Video Games 4/4", "Aktywności", "Wymagane: wszystkie 4 gry."),
+            ("gta6-100-26", "Pool Opponents 5/7", "Aktywności", "Wymagane: pokonaj 5 z 7 przeciwników."),
+            ("gta6-100-27", "Mini Golf 2/3", "Aktywności", "Wymagane: 2 z 3 lokalizacji."),
+            ("gta6-100-28", "Basketball Hoops 90/100", "Aktywności", "Wymagane: 90 z 100 koszy."),
+            ("gta6-100-29", "Drone Time Trials 42/42", "Aktywności", "Wymagane: wszystkie 42 próby."),
+            ("gta6-100-30", "Stunts 300/397", "Aktywności", "Wymagane: 300 z 397 wyczynów."),
+            ("gta6-100-31", "Challenges 70/80", "Aktywności", "Wymagane: 70 z 80 wyzwań."),
+            ("gta6-100-32", "Bret's Target Decks 15/15", "Aktywności", "Wymagane: wszystkie 15 talii."),
+            ("gta6-100-33", "Base Model Vehicles 200/277", "Odkrywanie", "Wymagane: 200 z 277 modeli."),
+            ("gta6-100-34", "Standard Issue Weapons 50/66", "Odkrywanie", "Wymagane: 50 z 66 broni."),
+            ("gta6-100-35", "Animals Studied 100/255", "Odkrywanie", "Wymagane: 100 z 255 gatunków.")
+        ]
+        for item in verifiedItems where !knownIDs.contains(item.0) {
+            modelContext.insert(ChecklistEntry(id: item.0, title: item.1, category: item.2, isVerified: true, notes: item.3))
+        }
+        try? modelContext.save()
+    }
     private var header: some View {
         HStack {
             Text("GTA VI")
