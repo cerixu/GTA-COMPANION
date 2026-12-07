@@ -15,11 +15,12 @@ final class FitOutfit {
     var notes: String
     var imageData: Data?
     var isPublic: Bool
+    var isFavorite: Bool
     var createdAt: Date
 
     init(id: String = UUID().uuidString, name: String, character: String, style: String,
          top: String, bottom: String, shoes: String, accessory: String,
-         hairstyle: String, notes: String = "", imageData: Data? = nil, isPublic: Bool = false, createdAt: Date = .now) {
+         hairstyle: String, notes: String = "", imageData: Data? = nil, isPublic: Bool = false, isFavorite: Bool = false, createdAt: Date = .now) {
         self.id = id
         self.name = name
         self.character = character
@@ -32,6 +33,7 @@ final class FitOutfit {
         self.notes = notes
         self.imageData = imageData
         self.isPublic = isPublic
+        self.isFavorite = isFavorite
         self.createdAt = createdAt
     }
 }
