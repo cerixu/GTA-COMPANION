@@ -270,7 +270,7 @@ struct InteractiveMapView: View {
                                 x: landmark.mapPoint.x * canvasSize.width,
                                 y: landmark.mapPoint.y * canvasSize.height
                             )
-                            let radius: CGFloat = selectedLandmark?.id == landmark.id ? 7 : 3.2
+                            let radius: CGFloat = (selectedLandmark?.id == landmark.id ? 8 : 4) / zoom
                             let rect = CGRect(
                                 x: point.x - radius,
                                 y: point.y - radius,
@@ -293,10 +293,10 @@ struct InteractiveMapView: View {
                             )
                             if selectedLandmark?.id == landmark.id {
                                 let ring = CGRect(
-                                    x: point.x - 12,
-                                    y: point.y - 12,
-                                    width: 24,
-                                    height: 24
+                                    x: point.x - 15 / zoom,
+                                    y: point.y - 15 / zoom,
+                                    width: 30 / zoom,
+                                    height: 30 / zoom
                                 )
                                 context.stroke(
                                     Path(ellipseIn: ring),
@@ -427,7 +427,7 @@ struct InteractiveMapView: View {
                             distance(a.mapPoint, mapLocation, side: side) <
                             distance(b.mapPoint, mapLocation, side: side)
                         }
-                        if let nearest, distance(nearest.mapPoint, mapLocation, side: side) < max(5, 22 / zoom) {
+                        if let nearest, distance(nearest.mapPoint, mapLocation, side: side) < max(0.5, 22 / zoom) {
                             selectedLandmark = nearest
                         }
                     }
