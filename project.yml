@@ -19,9 +19,17 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+    dependencies:
+      - package: Supabase
+        product: Supabase
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cerixu.gtacompanion
         PRODUCT_NAME: "GTA Companion"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.reference
         SWIFT_EMIT_LOC_STRINGS: YES
+
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: 2.0.0
