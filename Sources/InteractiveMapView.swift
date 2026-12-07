@@ -66,6 +66,7 @@ struct InteractiveMapView: View {
     @State private var search = ""
     @State private var selectedCategory = "Wszystko"
     @State private var selectedLandmark: LeonidaLandmark?
+    @State private var showPointList = false
     @State private var zoom: CGFloat = 1
     @State private var savedZoom: CGFloat = 1
     @State private var offset: CGSize = .zero
@@ -162,6 +163,16 @@ struct InteractiveMapView: View {
                     .foregroundStyle(LeonidaMapStyle.accent)
             }
             Spacer()
+            Button {
+                withAnimation(.spring(response: 0.25)) { showPointList.toggle() }
+            } label: {
+                Image(systemName: showPointList ? "map.fill" : "list.bullet")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(showPointList ? Color.black : .white)
+                    .frame(width: 38, height: 38)
+                    .background(showPointList ? LeonidaMapStyle.accent : .white.opacity(0.08), in: Circle())
+            }
+            .accessibilityLabel(showPointList ? "Ukryj listę punktów" : "Pokaż listę punktów")
             Button {
                 withAnimation(.spring(response: 0.3)) {
                     zoom = 1
@@ -305,6 +316,68 @@ struct InteractiveMapView: View {
                 .offset(offset)
                 .position(center)
 
+                if showPointList {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            Text("PUNKTY NA MAPIE")
+                                .font(.system(size: 9, weight: .black, design: .monospaced))
+                                .tracking(1)
+                                .foregroundStyle(LeonidaMapStyle.accent)
+                            Spacer()
+                            Text("\(filteredLandmarks.count)")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(LeonidaMapStyle.muted)
+                        }
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 11)
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
+                                ForEach(filteredLandmarks) { landmark in
+                                    Button {
+                                        selectedLandmark = landmark
+                                        withAnimation(.spring(response: 0.28)) { showPointList = false }
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Circle()
+                                                .fill(landmark.markerColor)
+                                                .frame(width: 7, height: 7)
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(landmark.name)
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(.white)
+                                                    .lineLimit(1)
+                                                Text("\(landmark.category.uppercased())  •  \(landmark.id)")
+                                                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                                                    .foregroundStyle(LeonidaMapStyle.muted)
+                                            }
+                                            Spacer(minLength: 4)
+                                            if selectedLandmark?.id == landmark.id {
+                                                Image(systemName: "scope")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(LeonidaMapStyle.accent)
+                                            }
+                                        }
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 9)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    Rectangle()
+                                        .fill(.white.opacity(0.055))
+                                        .frame(height: 0.5)
+                                        .padding(.leading, 30)
+                                }
+                            }
+                        }
+                    }
+                    .frame(width: min(viewport.width - 28, 310), height: min(viewport.height * 0.68, 440))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.12), lineWidth: 1))
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                }
+
                 VStack {
                     Spacer()
                     HStack {
@@ -373,6 +446,21 @@ struct InteractiveMapView: View {
                         savedOffset = offset
                     }
             )
+            .onChange(of: selectedLandmark?.id) { _, selectedID in
+                guard let selectedID,
+                      let landmark = landmarks.first(where: { $0.id == selectedID }) else { return }
+                let point = CGPoint(
+                    x: mapOrigin.x + landmark.mapPoint.x * side,
+                    y: mapOrigin.y + landmark.mapPoint.y * side
+                )
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                    offset = CGSize(
+                        width: -(point.x - center.x) * zoom,
+                        height: -(point.y - center.y) * zoom
+                    )
+                    savedOffset = offset
+                }
+            }
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
