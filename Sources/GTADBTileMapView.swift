@@ -35,7 +35,7 @@ struct GTADBTileMapView: View {
 
         // App zoom 1...64 maps directly to GTADB's zoom levels 0...6.
         let z = min(6, max(0, Int(ceil(log2(Double(max(1, zoom)))))))
-        let tileSize = 256.0 / pow(2.0, Double(z))
+        let tileSize = CGFloat(256.0 / pow(2.0, Double(z)))
         let center = CGPoint(x: viewport.width / 2, y: viewport.height / 2)
         let mapOrigin = CGPoint(x: center.x - mapSide / 2, y: center.y - mapSide / 2)
 
@@ -59,7 +59,7 @@ struct GTADBTileMapView: View {
 
         return (minTileY...maxTileY).flatMap { y in
             (minTileX...maxTileX).map { x in
-                let tileMapSize = CGFloat(tileSize / 1024.0) * mapSide
+                let tileMapSize = (tileSize / 1024) * mapSide
                 return Tile(
                     z: z,
                     x: x,
