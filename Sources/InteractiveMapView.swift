@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 private enum LeonidaMapStyle {
     static let background = Color(red: 0.035, green: 0.045, blue: 0.075)
@@ -62,6 +63,11 @@ struct InteractiveMapView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \MapBookmark.createdAt, order: .reverse) private var bookmarks: [MapBookmark]
     @State private var landmarks: [LeonidaLandmark] = []
+    @State private var mapImage: UIImage?
+    @State private var isMapLoading = true
+    @State private var mapLoadError: String?
+    @State private var isUsingCachedLandmarks = false
+    @State private var isUsingCachedMap = false
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var search = ""
@@ -145,6 +151,7 @@ struct InteractiveMapView: View {
         }
         .background(LeonidaMapStyle.background)
         .task { await loadLandmarks() }
+        .task { await loadMapImage() }
         .sheet(item: $selectedLandmark) { landmark in
             landmarkDetails(landmark)
                 .presentationDetents([.medium, .large])
@@ -246,24 +253,33 @@ struct InteractiveMapView: View {
                 Rectangle().fill(Color(red: 0.035, green: 0.055, blue: 0.085))
 
                 ZStack {
-                    AsyncImage(url: LeonidaMapStyle.mapURL) { phase in
-                        if let image = phase.image {
-                            image
+                    Group {
+                        if let mapImage {
+                            Image(uiImage: mapImage)
                                 .resizable()
                                 .interpolation(.high)
                                 .scaledToFit()
-                        } else if phase.error != nil {
-                            VStack(spacing: 8) {
+                        } else if isMapLoading {
+                            ProgressView().tint(LeonidaMapStyle.accent)
+                        } else {
+                            VStack(spacing: 9) {
                                 Image(systemName: "map").font(.system(size: 34))
-                                Text("Nie udało się pobrać podkładu mapy")
+                                Text("Nie udało się wczytać mapy")
                                     .font(.system(size: 12, weight: .semibold))
-                                Text("Sprawdź połączenie z internetem")
-                                    .font(.system(size: 10))
+                                Text(mapLoadError ?? "Sprawdź połączenie z internetem")
+                                    .font(.system(size: 9))
                                     .foregroundStyle(LeonidaMapStyle.muted)
+                                    .multilineTextAlignment(.center)
+                                Button {
+                                    Task { await loadMapImage() }
+                                } label: {
+                                    Label("Ponów", systemImage: "arrow.clockwise")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(LeonidaMapStyle.accent)
+                                }
                             }
                             .foregroundStyle(.white.opacity(0.8))
-                        } else {
-                            ProgressView().tint(LeonidaMapStyle.accent)
+                            .padding(18)
                         }
                     }
                     .frame(width: side, height: side)
@@ -480,6 +496,11 @@ struct InteractiveMapView: View {
                 Text("\(bookmarks.count) ZAPISANE  •  \(bookmarks.filter(\.isVisited).count) ODWIEDZONE")
                     .font(.system(size: 7, weight: .semibold, design: .monospaced))
                     .foregroundStyle(LeonidaMapStyle.muted)
+                if isUsingCachedMap || isUsingCachedLandmarks {
+                    Text("TRYB OFFLINE • DANE Z PAMIĘCI")
+                        .font(.system(size: 7, weight: .bold, design: .monospaced))
+                        .foregroundStyle(LeonidaMapStyle.accent)
+                }
             }
             Spacer(minLength: 4)
             if loadError != nil {
@@ -610,22 +631,74 @@ struct InteractiveMapView: View {
         .background(LeonidaMapStyle.background)
     }
 
+    private func cacheURL(named name: String) -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(name)
+    }
+
+    @MainActor
+    private func loadMapImage() async {
+        isMapLoading = true
+        mapLoadError = nil
+        let imageCacheURL = cacheURL(named: "leonida-map-v1.png")
+        if let cachedData = try? Data(contentsOf: imageCacheURL),
+           let cachedImage = UIImage(data: cachedData) {
+            mapImage = cachedImage
+            isUsingCachedMap = true
+        }
+
+        do {
+            var request = URLRequest(url: LeonidaMapStyle.mapURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 35)
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  let image = UIImage(data: data) else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            try data.write(to: imageCacheURL, options: .atomic)
+            mapImage = image
+            isUsingCachedMap = false
+            isMapLoading = false
+        } catch {
+            if mapImage == nil {
+                mapLoadError = error.localizedDescription
+            }
+            isMapLoading = false
+        }
+    }
+
     @MainActor
     private func loadLandmarks() async {
         isLoading = true
         loadError = nil
+        let dataCacheURL = cacheURL(named: "leonida-landmarks-v1.json")
+        var data: Data
         do {
-            var request = URLRequest(url: LeonidaMapStyle.dataURL, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 30)
+            var request = URLRequest(url: LeonidaMapStyle.dataURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (downloadedData, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                 throw URLError(.badServerResponse)
             }
+            data = downloadedData
+            try data.write(to: dataCacheURL, options: .atomic)
+            isUsingCachedLandmarks = false
+        } catch {
+            guard let cachedData = try? Data(contentsOf: dataCacheURL) else {
+                loadError = error.localizedDescription
+                isLoading = false
+                return
+            }
+            data = cachedData
+            isUsingCachedLandmarks = true
+        }
+
+        do {
             let object = try JSONSerialization.jsonObject(with: data)
             guard let dictionary = object as? [String: [Any]] else {
                 throw URLError(.cannotParseResponse)
             }
-            landmarks = dictionary.compactMap { key, values in
+            let parsed = dictionary.compactMap { key, values -> LeonidaLandmark? in
                 guard values.count > 6,
                       let name = values[0] as? String,
                       let coords = values[1] as? [NSNumber],
@@ -647,10 +720,11 @@ struct InteractiveMapView: View {
                 )
             }
             .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-            isLoading = false
+            guard !parsed.isEmpty else { throw URLError(.cannotParseResponse) }
+            landmarks = parsed
         } catch {
             loadError = error.localizedDescription
-            isLoading = false
         }
+        isLoading = false
     }
 }
