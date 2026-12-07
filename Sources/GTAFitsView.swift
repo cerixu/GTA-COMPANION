@@ -357,17 +357,24 @@ private struct FitDetailView: View {
     let onDelete: () -> Void
     let onDuplicate: () -> Void
     @State private var confirmingDelete = false
+    @State private var selectedPhoto: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
             Form {
-                if let data = outfit.imageData, let image = UIImage(data: data) {
-                    Section("Zdjęcie stylizacji") {
+                Section("Zdjęcie stylizacji") {
+                    if let data = outfit.imageData, let image = UIImage(data: data) {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFit()
                             .frame(maxWidth: .infinity)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                        Label(outfit.imageData == nil ? "Dodaj zdjęcie" : "Zmień zdjęcie", systemImage: "photo")
+                    }
+                    if outfit.imageData != nil {
+                        Button("Usuń zdjęcie", role: .destructive) { outfit.imageData = nil }
                     }
                 }
                 Section("Podstawy") {
@@ -415,4 +422,18 @@ private struct FitDetailView: View {
             }
         }
     }
-}
+
+        .onChange(of: selectedPhoto) { _, item in
+            Task {
+                guard let data = try? await item?.loadTransferable(type: Data.self),
+                      let source = UIImage(data: data) else { return }
+                let longestSide = max(source.size.width, source.size.height)
+                let scale = min(1, 1400 / max(longestSide, 1))
+                let targetSize = CGSize(width: source.size.width * scale, height: source.size.height * scale)
+                let renderer = UIGraphicsImageRenderer(size: targetSize)
+                let resized = renderer.image { _ in
+                    source.draw(in: CGRect(origin: .zero, size: targetSize))
+                }
+                outfit.imageData = resized.jpegData(compressionQuality: 0.78)
+            }
+        }}
