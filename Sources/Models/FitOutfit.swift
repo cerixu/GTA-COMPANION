@@ -15,7 +15,7 @@ final class FitOutfit {
     var notes: String
     var imageData: Data?
     var isPublic: Bool
-    var isFavorite: Bool
+    var isFavorite: Bool = false
     var createdAt: Date
 
     init(id: String = UUID().uuidString, name: String, character: String, style: String,
