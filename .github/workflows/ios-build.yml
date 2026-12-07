@@ -6,6 +6,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: gta-companion-ios-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
