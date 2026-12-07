@@ -62,7 +62,9 @@ struct ContentView: View {
         ZStack {
             CompanionStyle.background.ignoresSafeArea()
             VStack(spacing: 0) {
-                header.frame(maxWidth: .infinity)
+                if selectedTab != .map {
+                    header.frame(maxWidth: .infinity)
+                }
                 Group {
                     switch selectedTab {
                     case .overview: overview
