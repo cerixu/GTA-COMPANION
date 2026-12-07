@@ -232,9 +232,14 @@ struct InteractiveMapView: View {
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.8))
             Spacer()
-            Text("SZCZYPANIE = ZOOM  •  PRZESUŃ MAPĘ")
-                .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                .foregroundStyle(LeonidaMapStyle.muted)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("GTADB • CC BY 4.0")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(LeonidaMapStyle.muted)
+                Text("SZCZYPANIE = ZOOM")
+                    .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(LeonidaMapStyle.muted.opacity(0.8))
+            }
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 9)
