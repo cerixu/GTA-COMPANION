@@ -22,34 +22,33 @@ private struct LeonidaLandmark: Identifiable, Hashable {
     }
 
     var category: String {
-        if normalizedTags.contains("hair") { return "Fryzury" }
-        if normalizedTags.contains("clothes") || normalizedTags.contains("shoes") { return "Ubrania" }
-        if normalizedTags.contains("tattoo") || normalizedTags.contains("tattoos") { return "Tatuaże" }
-        if normalizedTags.contains("weapon") || normalizedTags.contains("weapons") ||
-            normalizedTags.contains("gun") || normalizedTags.contains("guns") ||
-            normalizedTags.contains("crime") { return "Broń" }
-        if normalizedTags.contains("food") || normalizedTags.contains("restaurant") ||
-            normalizedTags.contains("bar") || normalizedTags.contains("fastfood") { return "Jedzenie" }
-        if normalizedTags.contains("vehicle") || normalizedTags.contains("transport") ||
-            normalizedTags.contains("transportation") || normalizedTags.contains("bus") ||
-            normalizedTags.contains("train") || normalizedTags.contains("metro") ||
-            normalizedTags.contains("airport") || normalizedTags.contains("marina") { return "Transport" }
-        if normalizedTags.contains("activity") || normalizedTags.contains("sport") ||
-            normalizedTags.contains("tennis") || normalizedTags.contains("gym") ||
-            normalizedTags.contains("leisure") || normalizedTags.contains("racetrack") ||
-            normalizedTags.contains("events") { return "Aktywności" }
-        return "Miejsca"
+        if normalizedTags.contains("hotel") { return "Hotele" }
+        if normalizedTags.contains("restaurant") { return "Restauracje" }
+        if normalizedTags.contains("transportation") { return "Transport" }
+        if normalizedTags.contains("retail") { return "Handel" }
+        if normalizedTags.contains("residential") { return "Mieszkalne" }
+        if normalizedTags.contains("leisure") { return "Rekreacja" }
+        if normalizedTags.contains("natural") { return "Przyroda" }
+        if normalizedTags.contains("government") { return "Administracja" }
+        if normalizedTags.contains("industrial") || normalizedTags.contains("utilities") || normalizedTags.contains("agriculture") {
+            return "Infrastruktura"
+        }
+        if normalizedTags.contains("construction") { return "Budowa" }
+        return "Pozostałe"
     }
 
     var markerColor: Color {
         switch category {
-        case "Fryzury": return Color(red: 0.96, green: 0.40, blue: 0.72)
-        case "Ubrania": return Color(red: 0.55, green: 0.68, blue: 1.00)
-        case "Tatuaże": return Color(red: 0.72, green: 0.52, blue: 0.96)
-        case "Broń": return Color(red: 1.00, green: 0.36, blue: 0.30)
-        case "Jedzenie": return Color(red: 1.00, green: 0.68, blue: 0.28)
+        case "Hotele": return Color(red: 0.96, green: 0.40, blue: 0.72)
+        case "Restauracje": return Color(red: 1.00, green: 0.68, blue: 0.28)
         case "Transport": return Color(red: 0.30, green: 0.82, blue: 0.94)
-        case "Aktywności": return Color(red: 0.40, green: 0.86, blue: 0.56)
+        case "Handel": return Color(red: 0.55, green: 0.68, blue: 1.00)
+        case "Mieszkalne": return Color(red: 0.72, green: 0.52, blue: 0.96)
+        case "Rekreacja": return Color(red: 0.40, green: 0.86, blue: 0.56)
+        case "Przyroda": return Color(red: 0.35, green: 0.76, blue: 0.48)
+        case "Administracja": return Color(red: 0.88, green: 0.48, blue: 0.38)
+        case "Infrastruktura": return Color(red: 0.82, green: 0.72, blue: 0.42)
+        case "Budowa": return Color(red: 0.72, green: 0.62, blue: 0.48)
         default: return Color(red: 0.92, green: 0.78, blue: 0.44)
         }
     }
@@ -72,7 +71,7 @@ struct InteractiveMapView: View {
     @State private var offset: CGSize = .zero
     @State private var savedOffset: CGSize = .zero
 
-    private let categories = ["Wszystko", "Zapisane", "Fryzury", "Ubrania", "Tatuaże", "Broń", "Jedzenie", "Transport", "Aktywności", "Miejsca"]
+    private let categories = ["Wszystko", "Zapisane", "Hotele", "Restauracje", "Transport", "Handel", "Mieszkalne", "Rekreacja", "Przyroda", "Administracja", "Infrastruktura", "Budowa", "Pozostałe"]
 
     private var savedLandmarkIDs: Set<String> {
         Set(bookmarks.map(\.landmarkID))
