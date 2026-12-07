@@ -16,10 +16,23 @@ struct GTAFitsView: View {
     @State private var showingCreator = false
     @State private var selectedOutfit: FitOutfit?
     @State private var search = ""
+    @State private var showingFavoritesOnly = false
+    @State private var sortMode = "Najnowsze"
 
     private let sections = ["Odkrywaj", "Kreator", "Moja szafa", "Profil"]
     private var filtered: [FitOutfit] {
-        outfits.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.style.localizedCaseInsensitiveContains(search) || $0.character.localizedCaseInsensitiveContains(search) }
+        let matches = outfits.filter {
+            (!showingFavoritesOnly || $0.isFavorite) &&
+            (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) ||
+             $0.style.localizedCaseInsensitiveContains(search) ||
+             $0.character.localizedCaseInsensitiveContains(search))
+        }
+        switch sortMode {
+        case "Nazwa A–Z": return matches.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        case "Postać": return matches.sorted { $0.character < $1.character }
+        case "Ulubione": return matches.sorted { $0.isFavorite && !$1.isFavorite }
+        default: return matches.sorted { $0.createdAt > $1.createdAt }
+        }
     }
 
     var body: some View {
@@ -59,11 +72,29 @@ struct GTAFitsView: View {
             }
         }
         .sheet(item: $selectedOutfit) { outfit in
-            FitDetailView(outfit: outfit) {
+            FitDetailView(outfit: outfit, onDelete: {
                 modelContext.delete(outfit)
                 try? modelContext.save()
                 selectedOutfit = nil
-            }
+            }, onDuplicate: {
+                let copy = FitOutfit(
+                    name: outfit.name + " — kopia",
+                    character: outfit.character,
+                    style: outfit.style,
+                    top: outfit.top,
+                    bottom: outfit.bottom,
+                    shoes: outfit.shoes,
+                    accessory: outfit.accessory,
+                    hairstyle: outfit.hairstyle,
+                    notes: outfit.notes,
+                    imageData: outfit.imageData,
+                    isFavorite: outfit.isFavorite
+                )
+                modelContext.insert(copy)
+                try? modelContext.save()
+                selectedOutfit = nil
+                section = "Moja szafa"
+            })
         }
     }
 
@@ -126,6 +157,32 @@ struct GTAFitsView: View {
                     Image(systemName: "plus").foregroundStyle(.black).frame(width: 42, height: 42).background(FitsPalette.accent, in: RoundedRectangle(cornerRadius: 12))
                 }
             }.padding(.horizontal, 19)
+            HStack(spacing: 8) {
+                Button { showingFavoritesOnly = false } label: {
+                    Text("Wszystkie")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(showingFavoritesOnly ? .white.opacity(0.65) : .black)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(showingFavoritesOnly ? Color.white.opacity(0.07) : FitsPalette.accent, in: Capsule())
+                }
+                Button { showingFavoritesOnly = true } label: {
+                    Label("Ulubione", systemImage: "star.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(showingFavoritesOnly ? .black : .white.opacity(0.65))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(showingFavoritesOnly ? FitsPalette.accent : Color.white.opacity(0.07), in: Capsule())
+                }
+                Spacer()
+                Menu {
+                    ForEach(["Najnowsze", "Nazwa A–Z", "Postać", "Ulubione"], id: \.self) { mode in
+                        Button(mode) { sortMode = mode }
+                    }
+                } label: {
+                    Label(sortMode, systemImage: "arrow.up.arrow.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(FitsPalette.accent)
+                }
+            }.padding(.horizontal, 19)
             if filtered.isEmpty { emptyState } else {
                 ScrollView {
                     LazyVStack(spacing: 10) {
@@ -144,7 +201,7 @@ struct GTAFitsView: View {
                 .font(.system(size: 12)).foregroundStyle(FitsPalette.muted).multilineTextAlignment(.center)
             HStack(spacing: 10) {
                 metric("\(outfits.count)", "PROJEKTY")
-                metric("\(outfits.filter { $0.isPublic }.count)", "PUBLICZNE")
+                metric("\(outfits.filter { $0.isFavorite }.count)", "ULUBIONE")
             }
         }.padding(25).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -161,25 +218,42 @@ struct GTAFitsView: View {
     }
 
     private func outfitCard(_ outfit: FitOutfit) -> some View {
-        Button { selectedOutfit = outfit } label: {
-            HStack(spacing: 13) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 13).fill(LinearGradient(colors: [Color(red: 0.08, green: 0.30, blue: 0.34), Color(red: 0.22, green: 0.09, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    if let data = outfit.imageData, let image = UIImage(data: data) {
-                        Image(uiImage: image).resizable().scaledToFill().frame(width: 66, height: 76).clipShape(RoundedRectangle(cornerRadius: 13))
-                    } else {
-                        Image(systemName: outfit.character == "Lucia" ? "person.crop.circle" : "person.fill").font(.system(size: 24)).foregroundStyle(FitsPalette.accent)
+        HStack(spacing: 0) {
+            Button { selectedOutfit = outfit } label: {
+                HStack(spacing: 13) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 13).fill(LinearGradient(colors: [Color(red: 0.08, green: 0.30, blue: 0.34), Color(red: 0.22, green: 0.09, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        if let data = outfit.imageData, let image = UIImage(data: data) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 66, height: 76).clipShape(RoundedRectangle(cornerRadius: 13))
+                        } else {
+                            Image(systemName: outfit.character == "Lucia" ? "person.crop.circle" : "person.fill").font(.system(size: 24)).foregroundStyle(FitsPalette.accent)
+                        }
+                    }.frame(width: 66, height: 76).clipShape(RoundedRectangle(cornerRadius: 13))
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(outfit.name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                        Text("\(outfit.character.uppercased())  /  \(outfit.style.uppercased())").font(.system(size: 8, weight: .bold, design: .monospaced)).tracking(0.7).foregroundStyle(FitsPalette.accent)
+                        Text("\(outfit.top) · \(outfit.bottom)").font(.system(size: 10)).foregroundStyle(FitsPalette.muted).lineLimit(1)
                     }
-                }.frame(width: 66, height: 76).clipShape(RoundedRectangle(cornerRadius: 13))
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(outfit.name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                    Text("\(outfit.character.uppercased())  /  \(outfit.style.uppercased())").font(.system(size: 8, weight: .bold, design: .monospaced)).tracking(0.7).foregroundStyle(FitsPalette.accent)
-                    Text("\(outfit.top) · \(outfit.bottom)").font(.system(size: 10)).foregroundStyle(FitsPalette.muted).lineLimit(1)
+                    Spacer(minLength: 4)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.35))
-            }.padding(11).background(FitsPalette.panel, in: RoundedRectangle(cornerRadius: 17))
-        }.buttonStyle(.plain)
+                .padding(11)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button {
+                outfit.isFavorite.toggle()
+                try? modelContext.save()
+            } label: {
+                Image(systemName: outfit.isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(outfit.isFavorite ? FitsPalette.accent : .white.opacity(0.35))
+                    .frame(width: 42, height: 76)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(outfit.isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych")
+        }
+        .background(FitsPalette.panel, in: RoundedRectangle(cornerRadius: 17))
     }
 
     private func metric(_ value: String, _ label: String) -> some View {
@@ -264,6 +338,7 @@ private struct FitDetailView: View {
     @Bindable var outfit: FitOutfit
     @Environment(\.dismiss) private var dismiss
     let onDelete: () -> Void
+    let onDuplicate: () -> Void
     @State private var confirmingDelete = false
 
     var body: some View {
@@ -289,7 +364,11 @@ private struct FitDetailView: View {
                         .lineLimit(3...6)
                 }
                 Section {
+                    Toggle("Ulubiona stylizacja", isOn: $outfit.isFavorite)
                     Label("Dane zapisane na tym iPhonie — działają offline.", systemImage: "iphone")
+                    Button { onDuplicate() } label: {
+                        Label("Duplikuj stylizację", systemImage: "plus.square.on.square")
+                    }
                 }
                 Section {
                     Button("Usuń stylizację", role: .destructive) {
