@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 private enum LeonidaMapStyle {
     static let background = Color(red: 0.035, green: 0.045, blue: 0.075)
@@ -58,6 +59,8 @@ private struct LeonidaLandmark: Identifiable, Hashable {
 }
 
 struct InteractiveMapView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \MapBookmark.createdAt, order: .reverse) private var bookmarks: [MapBookmark]
     @State private var landmarks: [LeonidaLandmark] = []
     @State private var isLoading = true
     @State private var loadError: String?
@@ -69,13 +72,65 @@ struct InteractiveMapView: View {
     @State private var offset: CGSize = .zero
     @State private var savedOffset: CGSize = .zero
 
-    private let categories = ["Wszystko", "Fryzury", "Ubrania", "Tatuaże", "Broń", "Jedzenie", "Transport", "Aktywności", "Miejsca"]
+    private let categories = ["Wszystko", "Zapisane", "Fryzury", "Ubrania", "Tatuaże", "Broń", "Jedzenie", "Transport", "Aktywności", "Miejsca"]
+
+    private var savedLandmarkIDs: Set<String> {
+        Set(bookmarks.map(\.landmarkID))
+    }
 
     private var filteredLandmarks: [LeonidaLandmark] {
-        landmarks.filter {
-            (selectedCategory == "Wszystko" || $0.category == selectedCategory) &&
-            (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search) || $0.tags.joined(separator: " ").localizedCaseInsensitiveContains(search))
+        landmarks.filter { landmark in
+            let matchesCategory: Bool
+            if selectedCategory == "Wszystko" {
+                matchesCategory = true
+            } else if selectedCategory == "Zapisane" {
+                matchesCategory = savedLandmarkIDs.contains(landmark.id)
+            } else {
+                matchesCategory = landmark.category == selectedCategory
+            }
+            return matchesCategory &&
+                (search.isEmpty ||
+                 landmark.name.localizedCaseInsensitiveContains(search) ||
+                 landmark.id.localizedCaseInsensitiveContains(search) ||
+                 landmark.tags.joined(separator: " ").localizedCaseInsensitiveContains(search))
         }
+    }
+
+    private func bookmark(for landmark: LeonidaLandmark) -> MapBookmark? {
+        bookmarks.first { $0.landmarkID == landmark.id }
+    }
+
+    private func toggleBookmark(for landmark: LeonidaLandmark) {
+        if let existing = bookmark(for: landmark) {
+            modelContext.delete(existing)
+        } else {
+            modelContext.insert(MapBookmark(
+                id: landmark.id,
+                landmarkID: landmark.id,
+                title: landmark.name,
+                category: landmark.category,
+                x: landmark.x,
+                y: landmark.y
+            ))
+        }
+        try? modelContext.save()
+    }
+
+    private func toggleVisited(for landmark: LeonidaLandmark) {
+        if let existing = bookmark(for: landmark) {
+            existing.isVisited.toggle()
+        } else {
+            modelContext.insert(MapBookmark(
+                id: landmark.id,
+                landmarkID: landmark.id,
+                title: landmark.name,
+                category: landmark.category,
+                x: landmark.x,
+                y: landmark.y,
+                isVisited: true
+            ))
+        }
+        try? modelContext.save()
     }
 
     var body: some View {
@@ -214,9 +269,16 @@ struct InteractiveMapView: View {
                                 width: radius * 2,
                                 height: radius * 2
                             )
-                            let color = selectedLandmark?.id == landmark.id
-                                ? LeonidaMapStyle.accent
-                                : landmark.markerColor
+                            let color: Color
+                            if selectedLandmark?.id == landmark.id {
+                                color = LeonidaMapStyle.accent
+                            } else if let saved = bookmarks.first(where: { $0.landmarkID == landmark.id }), saved.isVisited {
+                                color = Color(red: 0.35, green: 0.88, blue: 0.55)
+                            } else if savedLandmarkIDs.contains(landmark.id) {
+                                color = LeonidaMapStyle.accent
+                            } else {
+                                color = landmark.markerColor
+                            }
                             context.fill(
                                 Path(ellipseIn: rect),
                                 with: .color(color.opacity(selectedLandmark?.id == landmark.id ? 1 : 0.9))
@@ -386,8 +448,31 @@ struct InteractiveMapView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(LeonidaMapStyle.muted)
             }
-            Spacer()
+            HStack(spacing: 10) {
+                Button {
+                    toggleBookmark(for: landmark)
+                } label: {
+                    Label(bookmark(for: landmark) == nil ? "Zapisz miejsce" : "Usuń zapis", systemImage: bookmark(for: landmark) == nil ? "bookmark" : "bookmark.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(LeonidaMapStyle.accent)
+                .foregroundStyle(.black)
+
+                Button {
+                    toggleVisited(for: landmark)
+                } label: {
+                    Label(bookmark(for: landmark)?.isVisited == true ? "Odwiedzone" : "Odwiedź", systemImage: bookmark(for: landmark)?.isVisited == true ? "checkmark.circle.fill" : "checkmark.circle")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(LeonidaMapStyle.accent)
+            }
             Text("Pozycja pochodzi ze społecznościowej bazy GTADB. To nie jest oficjalna mapa Rockstar.")
+                .font(.system(size: 10))
+                .foregroundStyle(LeonidaMapStyle.muted)
                 .font(.system(size: 10))
                 .foregroundStyle(LeonidaMapStyle.muted)
         }
