@@ -108,7 +108,7 @@ struct ContentView: View {
     private func removeUnverifiedSeedEntries() {
         let seededEntries = entries.filter { $0.id.hasPrefix("gta6-100-") }
         guard !seededEntries.isEmpty else { return }
-        seededEntries.forEach(modelContext.delete)
+        seededEntries.forEach { modelContext.delete($0) }
         try? modelContext.save()
     }
 
