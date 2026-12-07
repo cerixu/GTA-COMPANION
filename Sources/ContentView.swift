@@ -62,7 +62,7 @@ struct ContentView: View {
         ZStack {
             CompanionStyle.background.ignoresSafeArea()
             VStack(spacing: 0) {
-                header
+                header.frame(maxWidth: .infinity)
                 Group {
                     switch selectedTab {
                     case .overview: overview
@@ -75,8 +75,10 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                tabBar
+                .clipped()
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
         }
         .tint(CompanionStyle.accent)
         .sheet(isPresented: $showingEditor) {
@@ -111,9 +113,10 @@ struct ContentView: View {
                 .tracking(2.4)
                 .foregroundStyle(CompanionStyle.accent)
         }
-        .padding(.horizontal, 21)
-        .padding(.top, 12)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
     }
 
     private var overview: some View {
@@ -340,20 +343,31 @@ struct ContentView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(CompanionTab.allCases) { tab in
-                Button { selectedTab = tab } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: tab.symbol).font(.system(size: 16, weight: selectedTab == tab ? .semibold : .regular))
-                        Text(tab.rawValue).font(.system(size: 8, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                ForEach(CompanionTab.allCases) { tab in
+                    Button { selectedTab = tab } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: tab.symbol)
+                                .font(.system(size: 17, weight: selectedTab == tab ? .semibold : .regular))
+                            Text(tab.rawValue)
+                                .font(.system(size: 8, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
+                        }
+                        .foregroundStyle(selectedTab == tab ? CompanionStyle.accent : .white.opacity(0.48))
+                        .frame(width: 61, height: 54)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundStyle(selectedTab == tab ? CompanionStyle.accent : .white.opacity(0.42))
-                    .frame(maxWidth: .infinity).padding(.top, 11).padding(.bottom, 8).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                    .buttonStyle(.plain)
+                }
             }
+            .padding(.horizontal, 5)
+            .frame(maxWidth: .infinity)
         }
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5) }
+        .background(CompanionStyle.background.opacity(0.96).ignoresSafeArea(edges: .bottom))
     }
 
     private func statCard(value: String, label: String, symbol: String) -> some View {
