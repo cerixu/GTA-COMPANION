@@ -332,6 +332,7 @@ struct ContentView: View {
                 }
                 .scrollContentBackground(.hidden)
                 .listStyle(.plain)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .padding(.top, 3)
