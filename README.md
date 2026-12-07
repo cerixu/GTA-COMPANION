@@ -1,25 +1,29 @@
 # GTA-COMPANION
 
-Native iOS companion app for Grand Theft Auto VI.
+Native iPhone companion for Grand Theft Auto VI.
 
-## Project principles
+## Current foundation
 
-- Native SwiftUI interface, designed for iPhone
-- Offline-first progress tracking with SwiftData
-- No paid APIs, analytics SDKs, or advertising
-- Game facts, map coordinates, unlock conditions, and completion criteria must be verified before being shipped
-- Unverified gameplay information is never presented as fact
+- SwiftUI interface with a dark Leonida-inspired visual system
+- Six app areas: Start, Map, Checklist, Guides, Collections, Progress
+- Local checklist powered by SwiftData
+- Add and remove personal checklist entries
+- Mark entries complete, search, and filter by status/category origin
+- Progress totals update from locally saved entries
+- No analytics, advertising, paid APIs, or network dependency for personal checklist data
+
+## Data integrity
+
+The gameplay reference database is deliberately not seeded with guessed missions, map coordinates, unlock requirements, or collectible locations. Verified game information will be added with source references and spoiler/chapter metadata.
+
+Personal checklist entries are clearly distinguished from verified guide content.
 
 ## Build
 
-The Xcode project is generated from `project.yml` using XcodeGen on a macOS GitHub Actions runner.
+The GitHub Actions workflow uses a macOS runner, XcodeGen, and Xcode to build the iOS app and package an **unsigned IPA** artifact.
 
-The workflow builds an unsigned iOS app and packages it as an unsigned IPA artifact. **An unsigned IPA is not directly installable**: installation on a physical iPhone requires signing with a valid certificate and provisioning profile (or a trusted signing service).
+An unsigned IPA is not directly installable on an iPhone. A valid signing certificate and provisioning profile (or a trusted signing service) are required for installation on a physical device.
 
-## Repository visibility
+## Privacy
 
-This repository is public. Never commit signing certificates, provisioning profiles, API keys, passwords, or personal data.
-
-## Current status
-
-Initial native app foundation. Gameplay database and map content are intentionally empty until their facts and locations can be verified.
+This repository is public. Do not commit certificates, provisioning profiles, access tokens, passwords, or personal data.
