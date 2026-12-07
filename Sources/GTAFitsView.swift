@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import PhotosUI
 
 private enum FitsPalette {
     static let panel = Color(red: 0.075, green: 0.085, blue: 0.12)
@@ -160,8 +161,12 @@ Pokaż go światu.").font(.system(size: 27, weight: .bold, design: .rounded)).fo
             HStack(spacing: 13) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 13).fill(LinearGradient(colors: [Color(red: 0.08, green: 0.30, blue: 0.34), Color(red: 0.22, green: 0.09, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Image(systemName: outfit.character == "Lucia" ? "person.crop.circle" : "person.fill").font(.system(size: 24)).foregroundStyle(FitsPalette.accent)
-                }.frame(width: 66, height: 76)
+                    if let data = outfit.imageData, let image = UIImage(data: data) {
+                        Image(uiImage: image).resizable().scaledToFill().frame(width: 66, height: 76).clipShape(RoundedRectangle(cornerRadius: 13))
+                    } else {
+                        Image(systemName: outfit.character == "Lucia" ? "person.crop.circle" : "person.fill").font(.system(size: 24)).foregroundStyle(FitsPalette.accent)
+                    }
+                }.frame(width: 66, height: 76).clipShape(RoundedRectangle(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(outfit.name).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     Text("\(outfit.character.uppercased())  /  \(outfit.style.uppercased())").font(.system(size: 8, weight: .bold, design: .monospaced)).tracking(0.7).foregroundStyle(FitsPalette.accent)
@@ -192,6 +197,8 @@ private struct FitCreatorView: View {
     @State private var accessory = "Brak"
     @State private var hairstyle = "Domyślna"
     @State private var notes = ""
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var photoData: Data?
     let onSave: (FitOutfit) -> Void
 
     private let styles = ["Streetwear", "Elegancki", "Sportowy", "Wakacyjny", "Western", "Wieczorowy", "Casual"]
@@ -210,6 +217,14 @@ private struct FitCreatorView: View {
                     field("Dodatek", value: $accessory, options: ["Brak", "Zegarek", "Łańcuch", "Okulary", "Czapka", "Biżuteria"])
                     field("Fryzura", value: $hairstyle, options: ["Domyślna", "Krótka", "Długa", "Upięta", "Inna / do ustalenia"])
                 }
+                Section("Zdjęcie stylizacji") {
+                    PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                        Label(photoData == nil ? "Wybierz zdjęcie z galerii" : "Zmień zdjęcie", systemImage: "photo")
+                    }
+                    if let data = photoData, let image = UIImage(data: data) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 190).clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                }
                 Section("Notatki") {
                     TextField("Kolory, inspiracja, lokalizacja sklepu…", text: $notes, axis: .vertical).lineLimit(3...5)
                 }
@@ -218,13 +233,16 @@ private struct FitCreatorView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .onChange(of: selectedPhoto) { _, item in
+                Task { photoData = try? await item?.loadTransferable(type: Data.self) }
+            }
             .navigationTitle("Kreator stylizacji")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Anuluj") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Zapisz") {
-                        let outfit = FitOutfit(name: name.trimmingCharacters(in: .whitespacesAndNewlines), character: character, style: style, top: top, bottom: bottom, shoes: shoes, accessory: accessory, hairstyle: hairstyle, notes: notes)
+                        let outfit = FitOutfit(name: name.trimmingCharacters(in: .whitespacesAndNewlines), character: character, style: style, top: top, bottom: bottom, shoes: shoes, accessory: accessory, hairstyle: hairstyle, notes: notes, imageData: photoData)
                         onSave(outfit)
                         dismiss()
                     }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
