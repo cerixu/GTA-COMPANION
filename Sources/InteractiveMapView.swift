@@ -228,7 +228,7 @@ struct InteractiveMapView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Circle().fill(LeonidaMapStyle.accent).frame(width: 6, height: 6)
-            Text(isLoading ? "WCZYTYWANIE PUNKTÓW…" : "(filteredLandmarks.count) PUNKTÓW")
+            Text(isLoading ? "WCZYTYWANIE PUNKTÓW…" : "\(filteredLandmarks.count) PUNKTÓW")
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.8))
             Spacer()
