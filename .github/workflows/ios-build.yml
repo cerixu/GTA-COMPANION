@@ -7,7 +7,7 @@ on:
       - main
 
 concurrency:
-  group: gta-companion-ios-build
+  group: gta-companion-ios-build-v2
   cancel-in-progress: true
 
 permissions:
