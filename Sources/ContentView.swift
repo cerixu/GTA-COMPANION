@@ -63,12 +63,13 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                CompanionStyle.background.ignoresSafeArea()
+                CompanionStyle.background
+                    .ignoresSafeArea()
 
                 VStack(spacing: 0) {
                     if selectedTab != .map {
                         header
-                            .frame(width: geometry.size.width, height: 48)
+                            .frame(maxWidth: .infinity)
                     }
 
                     Group {
@@ -83,20 +84,17 @@ struct ContentView: View {
                         case .progress: progressView
                         }
                     }
-                    .frame(width: geometry.size.width)
-                    .frame(maxHeight: .infinity)
-                    .clipped()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    tabBar
                 }
+                .padding(.top, geometry.safeAreaInsets.top)
+                .padding(.bottom, geometry.safeAreaInsets.bottom)
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            tabBar
-                .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CompanionStyle.background.ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .all)
         .tint(CompanionStyle.accent)
         .task { removeUnverifiedSeedEntries() }
         .sheet(isPresented: $showingEditor) {
