@@ -83,7 +83,8 @@ struct ContentView: View {
                         case .progress: progressView
                         }
                     }
-                    .frame(width: geometry.size.width, maxHeight: .infinity)
+                    .frame(width: geometry.size.width)
+                    .frame(maxHeight: .infinity)
                     .clipped()
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
