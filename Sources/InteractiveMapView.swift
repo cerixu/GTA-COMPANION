@@ -177,6 +177,7 @@ private struct CompanionMapWebView: UIViewRepresentable {
             document.documentElement.style.height = '100%';
             document.body.style.width = '100%';
             document.body.style.minWidth = '0';
+            document.body.style.height = '100%';
             document.body.style.minHeight = '100%';
             document.body.style.margin = '0';
             document.body.style.overflowX = 'hidden';
@@ -203,13 +204,19 @@ private struct CompanionMapWebView: UIViewRepresentable {
               }
             }
             if (mapRoot) {
-              mapRoot.style.setProperty('position', 'absolute', 'important');
+              mapRoot.style.setProperty('position', 'fixed', 'important');
               mapRoot.style.setProperty('inset', '0', 'important');
               mapRoot.style.setProperty('width', '100%', 'important');
               mapRoot.style.setProperty('height', '100%', 'important');
               mapRoot.style.setProperty('min-height', '100%', 'important');
               mapRoot.style.setProperty('max-width', '100%', 'important');
               mapRoot.style.setProperty('aspect-ratio', 'auto', 'important');
+              mapRoot.querySelectorAll('canvas').forEach(function(canvas) {
+                canvas.style.setProperty('display', 'block', 'important');
+                canvas.style.setProperty('width', '100%', 'important');
+                canvas.style.setProperty('height', '100%', 'important');
+                canvas.style.setProperty('max-width', '100%', 'important');
+              });
             }
             window.dispatchEvent(new Event('resize'));
           }
