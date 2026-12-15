@@ -17,60 +17,40 @@ struct InteractiveMapView: View {
     @State private var reloadToken = 0
 
     var body: some View {
-        VStack(spacing: 0) {
-            mapHeader
-            ZStack {
-                CompanionMapStyle.background
-                CompanionMapWebView(
-                    isLoading: $isLoading,
-                    errorMessage: $errorMessage,
-                    reloadToken: $reloadToken
-                )
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                mapHeader
+                    .frame(height: 54)
 
-                if let message = errorMessage {
-                    VStack(spacing: 12) {
-                        Image(systemName: "map")
-                            .font(.system(size: 30, weight: .light))
-                            .foregroundStyle(CompanionMapStyle.accent)
-                        Text("Nie udało się otworzyć mapy")
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
-                        Text(message)
-                            .font(.system(size: 11))
-                            .foregroundStyle(CompanionMapStyle.muted)
-                            .multilineTextAlignment(.center)
-                        Button {
-                            errorMessage = nil
-                            isLoading = true
-                            reloadToken += 1
-                        } label: {
-                            Label("Spróbuj ponownie", systemImage: "arrow.clockwise")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(.black)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 11)
-                                .background(CompanionMapStyle.accent, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
+                ZStack {
+                    CompanionMapStyle.background
+
+                    CompanionMapWebView(
+                        isLoading: $isLoading,
+                        errorMessage: $errorMessage,
+                        reloadToken: $reloadToken
+                    )
+                    .frame(
+                        width: geometry.size.width,
+                        height: max(1, geometry.size.height - 54)
+                    )
+
+                    if let message = errorMessage {
+                        errorPanel(message)
+                    } else if isLoading {
+                        loadingPanel
                     }
-                    .padding(22)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CompanionMapStyle.background.opacity(0.96))
-                } else if isLoading {
-                    VStack(spacing: 9) {
-                        ProgressView().tint(CompanionMapStyle.accent)
-                        Text("ŁADOWANIE MAPY LEONIDY")
-                            .font(.system(size: 9, weight: .black, design: .monospaced))
-                            .tracking(1.2)
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-                    .padding(16)
-                    .background(CompanionMapStyle.panel.opacity(0.94), in: RoundedRectangle(cornerRadius: 15))
-                    .allowsHitTesting(false)
                 }
+                .frame(
+                    width: geometry.size.width,
+                    height: max(1, geometry.size.height - 54)
+                )
+                .clipped()
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .background(CompanionMapStyle.background)
         }
-        .background(CompanionMapStyle.background)
+        .background(CompanionMapStyle.background.ignoresSafeArea())
     }
 
     private var mapHeader: some View {
@@ -111,11 +91,55 @@ struct InteractiveMapView: View {
             .accessibilityLabel("Odśwież mapę")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CompanionMapStyle.background)
         .overlay(alignment: .bottom) {
             Rectangle().fill(.white.opacity(0.07)).frame(height: 0.5)
         }
+    }
+
+    private var loadingPanel: some View {
+        VStack(spacing: 9) {
+            ProgressView().tint(CompanionMapStyle.accent)
+            Text("ŁADOWANIE MAPY LEONIDY")
+                .font(.system(size: 9, weight: .black, design: .monospaced))
+                .tracking(1.2)
+                .foregroundStyle(.white.opacity(0.8))
+        }
+        .padding(16)
+        .background(CompanionMapStyle.panel.opacity(0.94), in: RoundedRectangle(cornerRadius: 15))
+        .allowsHitTesting(false)
+    }
+
+    private func errorPanel(_ message: String) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "map")
+                .font(.system(size: 30, weight: .light))
+                .foregroundStyle(CompanionMapStyle.accent)
+            Text("Nie udało się otworzyć mapy")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundStyle(CompanionMapStyle.muted)
+                .multilineTextAlignment(.center)
+            Button {
+                errorMessage = nil
+                isLoading = true
+                reloadToken += 1
+            } label: {
+                Label("Spróbuj ponownie", systemImage: "arrow.clockwise")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .background(CompanionMapStyle.accent, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CompanionMapStyle.background.opacity(0.96))
     }
 }
 
@@ -126,12 +150,8 @@ private struct CompanionMapWebView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
-            onLoadingChanged: { loading in
-                isLoading = loading
-            },
-            onError: { message in
-                errorMessage = message
-            },
+            onLoadingChanged: { loading in isLoading = loading },
+            onError: { message in errorMessage = message },
             reloadToken: reloadToken
         )
     }
@@ -142,6 +162,48 @@ private struct CompanionMapWebView: UIViewRepresentable {
         configuration.allowsInlineMediaPlayback = true
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
+        let viewportFix = """
+        (function() {
+          function repairMapViewport() {
+            var viewport = document.querySelector('meta[name="viewport"]');
+            if (!viewport) {
+              viewport = document.createElement('meta');
+              viewport.name = 'viewport';
+              document.head.appendChild(viewport);
+            }
+            viewport.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+            document.documentElement.style.width = '100%';
+            document.documentElement.style.minWidth = '0';
+            document.documentElement.style.height = '100%';
+            document.body.style.width = '100%';
+            document.body.style.minWidth = '0';
+            document.body.style.minHeight = '100%';
+            document.body.style.margin = '0';
+            document.body.style.overflowX = 'hidden';
+
+            var selectors = ['#map', '#map-container', '.map-container', '.map-wrap', '[data-map-container]'];
+            selectors.forEach(function(selector) {
+              document.querySelectorAll(selector).forEach(function(node) {
+                node.style.width = '100%';
+                node.style.maxWidth = '100%';
+                node.style.minWidth = '0';
+              });
+            });
+            window.dispatchEvent(new Event('resize'));
+          }
+          repairMapViewport();
+          window.addEventListener('load', repairMapViewport);
+          setTimeout(repairMapViewport, 250);
+          setTimeout(repairMapViewport, 1000);
+        })();
+        """
+        let script = WKUserScript(
+            source: viewportFix,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        )
+        configuration.userContentController.addUserScript(script)
+
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.backgroundColor = UIColor(red: 0.035, green: 0.045, blue: 0.075, alpha: 1)
@@ -149,25 +211,32 @@ private struct CompanionMapWebView: UIViewRepresentable {
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.keyboardDismissMode = .onDrag
+        webView.scrollView.alwaysBounceVertical = false
+        webView.scrollView.alwaysBounceHorizontal = false
         webView.allowsBackForwardNavigationGestures = true
+        webView.translatesAutoresizingMaskIntoConstraints = false
 
-        var request = URLRequest(url: CompanionMapStyle.mapURL, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 45)
+        var request = URLRequest(
+            url: CompanionMapStyle.mapURL,
+            cachePolicy: .useProtocolCachePolicy,
+            timeoutInterval: 45
+        )
         request.setValue("pl-PL,pl;q=0.9,en;q=0.7", forHTTPHeaderField: "Accept-Language")
         webView.load(request)
         return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
-        context.coordinator.onLoadingChanged = { loading in
-            isLoading = loading
-        }
-        context.coordinator.onError = { message in
-            errorMessage = message
-        }
+        context.coordinator.onLoadingChanged = { loading in isLoading = loading }
+        context.coordinator.onError = { message in errorMessage = message }
 
         guard context.coordinator.reloadToken != reloadToken else { return }
         context.coordinator.reloadToken = reloadToken
-        webView.load(URLRequest(url: CompanionMapStyle.mapURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 45))
+        webView.load(URLRequest(
+            url: CompanionMapStyle.mapURL,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 45
+        ))
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -193,6 +262,7 @@ private struct CompanionMapWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             onLoadingChanged(false)
             onError(nil)
+            webView.evaluateJavaScript("window.dispatchEvent(new Event('resize'))", completionHandler: nil)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
