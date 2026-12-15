@@ -392,28 +392,41 @@ struct ContentView: View {
     }
 
     private var tabBar: some View {
-        GeometryReader { proxy in
-            HStack(spacing: 0) {
-                ForEach(CompanionTab.allCases) { tab in
-                    Button { selectedTab = tab } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: tab.symbol)
-                                .font(.system(size: 17, weight: selectedTab == tab ? .semibold : .regular))
-                            Text(tab.rawValue)
-                                .font(.system(size: 8, weight: .semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.65)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(CompanionTab.allCases) { tab in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                selectedTab = tab
+                                proxy.scrollTo(tab.id, anchor: .center)
+                            }
+                        } label: {
+                            VStack(spacing: 5) {
+                                Image(systemName: tab.symbol)
+                                    .font(.system(size: 17, weight: selectedTab == tab ? .semibold : .regular))
+                                Text(tab.rawValue)
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                            }
+                            .foregroundStyle(selectedTab == tab ? CompanionStyle.accent : .white.opacity(0.52))
+                            .frame(width: 72, height: 56)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(selectedTab == tab ? CompanionStyle.accent : .white.opacity(0.48))
-                        .frame(width: proxy.size.width / CGFloat(CompanionTab.allCases.count), height: 54)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .id(tab.id)
                     }
-                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 7)
+            }
+            .onChange(of: selectedTab) { _, tab in
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    proxy.scrollTo(tab.id, anchor: .center)
                 }
             }
-            .frame(width: proxy.size.width, height: 54)
         }
-        .frame(height: 54)
+        .frame(height: 58)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 0.5) }
         .background(CompanionStyle.background.opacity(0.96).ignoresSafeArea(edges: .bottom))
