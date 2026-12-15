@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UIKit
 
 private enum CompanionMapStyle {
     static let background = Color(red: 0.035, green: 0.045, blue: 0.075)
@@ -25,7 +26,6 @@ struct InteractiveMapView: View {
                     errorMessage: $errorMessage,
                     reloadToken: $reloadToken
                 )
-                .ignoresSafeArea(edges: .bottom)
 
                 if let errorMessage {
                     VStack(spacing: 12) {
