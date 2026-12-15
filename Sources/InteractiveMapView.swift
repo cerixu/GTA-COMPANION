@@ -629,7 +629,7 @@ struct InteractiveMapView: View {
         isLoading = true
         loadError = nil
         let dataCacheURL = cacheURL(named: "leonida-landmarks-v1.json")
-        let data: Data
+        var data: Data
         do {
             var request = URLRequest(url: LeonidaMapStyle.dataURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
