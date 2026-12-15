@@ -5,7 +5,11 @@ Native iPhone companion for Grand Theft Auto VI.
 ## App modules
 
 - SwiftUI interface with a dark Leonida-inspired visual system
-- Seven app areas: Start, Map, Checklist, Guides, Collections, GTA Fits, Progress
+- Seven app areas: Start, Map, Database, Checklist, Collections, GTA Fits, Progress
+- Searchable GTA VI database with sourced entries for characters, locations, vehicles, weapons, style, and businesses
+- Source links and clear availability labels, including Ultimate Edition content
+- Local item tracking in the database, stored through SwiftData
+- Personal offline guide notes remain available from the Database section
 - Embedded interactive Leonida map provided by GTA Town in an in-app WKWebView
 - Embedded GTA Fits community catalogue in an in-app WKWebView
 - Local checklist powered by SwiftData
@@ -13,6 +17,10 @@ Native iPhone companion for Grand Theft Auto VI.
 - Local editable records for guide notes and collection items
 - GTA Fits supports local outfit photos, edit, delete, duplicate, favorites, search, and sorting
 - Outfit photos are resized and JPEG-compressed before being stored locally
+
+## GTA VI database and verification
+
+The first in-app catalogue contains a starter set of entries grounded in Rockstar Games and PlayStation materials. It is intentionally not presented as a complete 100% game database. Each entry links to its source, and edition-specific content is labelled separately. The catalogue can be expanded as more in-game discoveries are verified.
 
 ## Internet and offline behavior
 
