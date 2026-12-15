@@ -5,6 +5,7 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
     case overview = "Start"
     case map = "Mapa"
     case checklist = "Lista"
+    case chronicle = "Kronika"
     case database = "Baza"
     case collections = "Kolekcje"
     case fits = "GTA Fits"
@@ -16,6 +17,7 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
         case .overview: "square.grid.2x2"
         case .map: "map"
         case .checklist: "checklist"
+        case .chronicle: "book.pages"
         case .database: "square.grid.3x3"
         case .collections: "shippingbox"
         case .fits: "tshirt"
@@ -70,6 +72,7 @@ struct ContentView: View {
                     case .overview: overview
                     case .map: InteractiveMapView()
                     case .checklist: checklist
+                    case .chronicle: ChapterGuideView()
                     case .database: CodexView()
                     case .collections: CollectionHubView()
                     case .fits: GTAFitsView()
@@ -81,10 +84,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if selectedTab != .map { tabBar }
-        }
-        .overlay(alignment: .bottom) {
-            if selectedTab == .map { tabBar }
+            tabBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .tint(CompanionStyle.accent)
@@ -186,6 +186,34 @@ struct ContentView: View {
                     menuTile("POSTĘP", symbol: "chart.bar.fill", tint: Color(red: 0.25, green: 0.18, blue: 0.37), tab: .progress)
                     menuTile("DODAJ WPIS", symbol: "plus", tint: Color(red: 0.12, green: 0.31, blue: 0.29), tab: .checklist, action: { showingEditor = true })
                 }
+
+                Button { selectedTab = .chronicle } label: {
+                    HStack(spacing: 13) {
+                        Image(systemName: "book.pages.fill")
+                            .font(.system(size: 22, weight: .light))
+                            .foregroundStyle(CompanionStyle.accent)
+                            .frame(width: 42, height: 42)
+                            .background(CompanionStyle.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("KRONIKA LEONIDY")
+                                .font(.system(size: 11, weight: .black, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(.white)
+                            Text("Co zabezpieczyć i jak najlepiej rozegrać każdy rozdział")
+                                .font(.system(size: 10))
+                                .foregroundStyle(CompanionStyle.muted)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    .padding(13)
+                    .background(CompanionStyle.panel, in: RoundedRectangle(cornerRadius: 17))
+                    .overlay(RoundedRectangle(cornerRadius: 17).stroke(CompanionStyle.accent.opacity(0.13), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 19)
             .padding(.bottom, 20)
