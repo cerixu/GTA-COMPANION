@@ -61,32 +61,41 @@ struct ContentView: View {
     }
 
     var body: some View {
-        ZStack {
-            CompanionStyle.background.ignoresSafeArea()
-            VStack(spacing: 0) {
-                if selectedTab != .map {
-                    header.frame(maxWidth: .infinity)
-                }
-                Group {
-                    switch selectedTab {
-                    case .overview: overview
-                    case .map: InteractiveMapView()
-                    case .checklist: checklist
-                    case .chronicle: ChapterGuideView()
-                    case .database: CodexView()
-                    case .collections: CollectionHubView()
-                    case .fits: GTAFitsView()
-                    case .progress: progressView
+        GeometryReader { geometry in
+            ZStack {
+                CompanionStyle.background.ignoresSafeArea()
+
+                VStack(spacing: 0) {
+                    if selectedTab != .map {
+                        header
+                            .frame(width: geometry.size.width, height: 48)
                     }
+
+                    Group {
+                        switch selectedTab {
+                        case .overview: overview
+                        case .map: InteractiveMapView()
+                        case .checklist: checklist
+                        case .chronicle: ChapterGuideView()
+                        case .database: CodexView()
+                        case .collections: CollectionHubView()
+                        case .fits: GTAFitsView()
+                        case .progress: progressView
+                        }
+                    }
+                    .frame(width: geometry.size.width, maxHeight: .infinity)
+                    .clipped()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             tabBar
+                .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CompanionStyle.background.ignoresSafeArea())
         .tint(CompanionStyle.accent)
         .task { removeUnverifiedSeedEntries() }
         .sheet(isPresented: $showingEditor) {
