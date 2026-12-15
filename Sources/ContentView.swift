@@ -5,7 +5,7 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
     case overview = "Start"
     case map = "Mapa"
     case checklist = "Lista"
-    case guides = "Poradniki"
+    case database = "Baza"
     case collections = "Kolekcje"
     case fits = "GTA Fits"
     case progress = "Postęp"
@@ -16,7 +16,7 @@ private enum CompanionTab: String, CaseIterable, Identifiable {
         case .overview: "square.grid.2x2"
         case .map: "map"
         case .checklist: "checklist"
-        case .guides: "book.closed"
+        case .database: "square.grid.3x3"
         case .collections: "shippingbox"
         case .fits: "tshirt"
         case .progress: "chart.bar.xaxis"
@@ -70,7 +70,7 @@ struct ContentView: View {
                     case .overview: overview
                     case .map: InteractiveMapView()
                     case .checklist: checklist
-                    case .guides: FieldLibraryView(kind: .guide)
+                    case .database: CodexView()
                     case .collections: CollectionHubView()
                     case .fits: GTAFitsView()
                     case .progress: progressView
@@ -180,7 +180,7 @@ struct ContentView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     menuTile("CHECKLISTA", symbol: "checklist", tint: Color(red: 0.08, green: 0.35, blue: 0.39), tab: .checklist)
-                    menuTile("PORADNIKI", symbol: "book.closed.fill", tint: Color(red: 0.34, green: 0.18, blue: 0.29), tab: .guides)
+                    menuTile("BAZA DANYCH", symbol: "square.stack.3d.up.fill", tint: Color(red: 0.34, green: 0.18, blue: 0.29), tab: .database)
                     menuTile("KOLEKCJE", symbol: "shippingbox.fill", tint: Color(red: 0.30, green: 0.25, blue: 0.13), tab: .collections)
                     menuTile("GTA FITS", symbol: "tshirt.fill", tint: Color(red: 0.13, green: 0.25, blue: 0.38), tab: .fits)
                     menuTile("POSTĘP", symbol: "chart.bar.fill", tint: Color(red: 0.25, green: 0.18, blue: 0.37), tab: .progress)
