@@ -399,7 +399,7 @@ private struct ChronicleChapterDetailView: View {
 
                 taskSection(
                     title: "ZABIERZ, ZANIM ZNIKNIE",
-                    subtitle: "Rzeczy, które mogą przepaść wraz z misją, domem albo zamknięciem rozdziału.",
+                    subtitle: "Rzeczy, które mogą przepaść wraz z misją, domem albo zamknięciem rozdziału. Część odbierzesz dopiero podczas końcowego ciągu misji, więc czytaj warunek przy każdym wpisie.",
                     tasks: chapter.missables,
                     tint: LeonidaChronicleStyle.pink
                 )
