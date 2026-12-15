@@ -27,7 +27,7 @@ struct InteractiveMapView: View {
                     reloadToken: $reloadToken
                 )
 
-                if let errorMessage {
+                if let message = errorMessage {
                     VStack(spacing: 12) {
                         Image(systemName: "map")
                             .font(.system(size: 30, weight: .light))
@@ -35,7 +35,7 @@ struct InteractiveMapView: View {
                         Text("Nie udało się otworzyć mapy")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
-                        Text(errorMessage)
+                        Text(message)
                             .font(.system(size: 11))
                             .foregroundStyle(CompanionMapStyle.muted)
                             .multilineTextAlignment(.center)
