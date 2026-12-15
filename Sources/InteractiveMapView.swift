@@ -182,13 +182,35 @@ private struct CompanionMapWebView: UIViewRepresentable {
             document.body.style.overflowX = 'hidden';
 
             var selectors = ['#map', '#map-container', '.map-container', '.map-wrap', '[data-map-container]'];
-            selectors.forEach(function(selector) {
-              document.querySelectorAll(selector).forEach(function(node) {
-                node.style.width = '100%';
-                node.style.maxWidth = '100%';
-                node.style.minWidth = '0';
-              });
+            var mapRoot = null;
+            selectors.some(function(selector) {
+              var node = document.querySelector(selector);
+              if (node && node.getBoundingClientRect().width > window.innerWidth * 0.55) {
+                mapRoot = node;
+                return true;
+              }
+              return false;
             });
+            if (!mapRoot) {
+              var canvas = document.querySelector('canvas');
+              var node = canvas;
+              for (var depth = 0; node && depth < 5; depth++, node = node.parentElement) {
+                if (node.getBoundingClientRect().width > window.innerWidth * 0.7 &&
+                    node.getBoundingClientRect().height > 120) {
+                  mapRoot = node;
+                  if (depth >= 2) break;
+                }
+              }
+            }
+            if (mapRoot) {
+              mapRoot.style.setProperty('position', 'absolute', 'important');
+              mapRoot.style.setProperty('inset', '0', 'important');
+              mapRoot.style.setProperty('width', '100%', 'important');
+              mapRoot.style.setProperty('height', '100%', 'important');
+              mapRoot.style.setProperty('min-height', '100%', 'important');
+              mapRoot.style.setProperty('max-width', '100%', 'important');
+              mapRoot.style.setProperty('aspect-ratio', 'auto', 'important');
+            }
             window.dispatchEvent(new Event('resize'));
           }
           repairMapViewport();
