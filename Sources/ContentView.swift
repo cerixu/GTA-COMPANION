@@ -61,39 +61,36 @@ struct ContentView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                CompanionStyle.background
-                    .ignoresSafeArea()
+        ZStack {
+            CompanionStyle.background
+                .ignoresSafeArea()
 
-                VStack(spacing: 0) {
-                    if selectedTab != .map {
-                        header
-                            .frame(maxWidth: .infinity)
-                    }
-
-                    Group {
-                        switch selectedTab {
-                        case .overview: overview
-                        case .map: InteractiveMapView()
-                        case .checklist: checklist
-                        case .chronicle: ChapterGuideView()
-                        case .database: CodexView()
-                        case .collections: CollectionHubView()
-                        case .fits: GTAFitsView()
-                        case .progress: progressView
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    tabBar
+            VStack(spacing: 0) {
+                if selectedTab != .map {
+                    header
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.top, geometry.safeAreaInsets.top)
-                .padding(.bottom, geometry.safeAreaInsets.bottom)
-                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+
+                Group {
+                    switch selectedTab {
+                    case .overview: overview
+                    case .map: InteractiveMapView()
+                    case .checklist: checklist
+                    case .chronicle: ChapterGuideView()
+                    case .database: CodexView()
+                    case .collections: CollectionHubView()
+                    case .fits: GTAFitsView()
+                    case .progress: progressView
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                tabBar
+                    .frame(maxWidth: .infinity)
             }
-            .frame(width: geometry.size.width, height: geometry.size.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .all)
         .tint(CompanionStyle.accent)
         .task { removeUnverifiedSeedEntries() }
