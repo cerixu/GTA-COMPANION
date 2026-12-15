@@ -6,17 +6,13 @@ on:
     branches:
       - main
 
-concurrency:
-  group: gta-companion-ios-build-v3
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
   build:
     name: Build unsigned iOS IPA
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - name: Checkout
